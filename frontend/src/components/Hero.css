@@ -1,0 +1,150 @@
+
+.hero {
+  min-height: 600px;
+  padding: 80px 9%;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  align-items: center;
+  gap: 50px;
+  background: linear-gradient(
+    120deg,
+    #f4f9fd 0%,
+    #eaf6ff 100%
+  );
+}
+
+.hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: #dcefff;
+  color: #0877c9;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 25px;
+}
+
+.hero h1 {
+  font-size: clamp(42px, 5vw, 65px);
+  line-height: 1.12;
+  letter-spacing: -2px;
+  color: #102a43;
+  font-weight: 800;
+}
+
+.hero h1 span {
+  color: #0877c9;
+}
+
+.hero-content > p {
+  max-width: 510px;
+  margin-top: 22px;
+  line-height: 1.8;
+  font-size: 16px;
+  color: #627d98;
+}
+
+.hero-buttons {
+  display: flex;
+  gap: 15px;
+  margin-top: 30px;
+  flex-wrap: wrap;
+}
+
+.primary-btn,
+.secondary-btn {
+  padding: 15px 21px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.primary-btn {
+  color: white;
+  background: #0877c9;
+}
+
+.secondary-btn {
+  color: #0877c9;
+  border: 1px solid #b9d9ef;
+  background: white;
+}
+
+.hero-trust {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 35px;
+  color: #0877c9;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hero-visual {
+  position: relative;
+}
+
+.hero-image-placeholder {
+  min-height: 380px;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #c8e8fc, #eaf7ff);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: #0877c9;
+  gap: 15px;
+}
+
+.hero-image-placeholder span {
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+.experience-card {
+  position: absolute;
+  bottom: 25px;
+  left: -30px;
+  background: white;
+  padding: 18px 25px;
+  border-radius: 14px;
+  box-shadow: 0 10px 35px #102a4320;
+  display: flex;
+  flex-direction: column;
+}
+
+.experience-card strong {
+  font-size: 28px;
+  color: #0877c9;
+}
+
+.experience-card span {
+  font-size: 12px;
+  color: #627d98;
+}
+
+@media (max-width: 850px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 60px 6%;
+  }
+
+  .hero-visual {
+    margin-top: 15px;
+  }
+
+  .hero-image-placeholder {
+    min-height: 280px;
+  }
+
+  .experience-card {
+    left: 10px;
+  }
+}
