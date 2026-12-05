@@ -1,22 +1,16 @@
 
-import Navbar from "./components/Navbar";
-import Hero from "./components/Hero";
-import DomesticProducts from "./components/DomesticProducts";
-
+import { Routes, Route } from "react-router-dom";
+import Home from "./pages/Home";
+import BookDemo from "./pages/BookDemo";
 import "./App.css";
 
 function App() {
   return (
-    <>
-      <Navbar />
-
-      <main>
-        <Hero />
-        <DomesticProducts />
-      </main>
-    </>
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/book-demo" element={<BookDemo />} />
+    </Routes>
   );
 }
 
 export default App;
-

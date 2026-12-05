@@ -1,19 +1,14 @@
 
 import {
-  ArrowRight,
   ArrowUpRight,
   Droplets,
-  MessageCircle,
   Sparkles,
 } from "lucide-react";
-
-import { domesticProducts } from "../data/domesticProducts";
-import "./DomesticProducts.css";
+import { Link } from "react-router-dom";
 
 function ProductCard({ product }) {
   return (
     <article className="product-card">
-
       <div className="product-image">
         <span className="product-badge">
           <Sparkles size={13} />
@@ -37,10 +32,7 @@ function ProductCard({ product }) {
       </div>
 
       <div className="product-info">
-
-        <span className="product-brand">
-          {product.brand}
-        </span>
+        <span className="product-brand">{product.brand}</span>
 
         <h3>{product.name}</h3>
 
@@ -53,7 +45,6 @@ function ProductCard({ product }) {
         </div>
 
         <div className="product-bottom">
-
           <div className="product-price">
             {product.price !== null ? (
               <>
@@ -70,67 +61,17 @@ function ProductCard({ product }) {
             )}
           </div>
 
-          <a
-            href="#contact"
+          <Link
+            to={`/book-demo?productId=${product.id}`}
             className="product-enquire"
-            aria-label={`Enquire about ${product.name}`}
+            aria-label={`Book a demo for ${product.name}`}
           >
             <ArrowUpRight size={19} />
-          </a>
-
+          </Link>
         </div>
       </div>
     </article>
   );
 }
 
-function DomesticProducts() {
-  return (
-    <section className="domestic-section" id="domestic">
-
-      <div className="section-heading">
-
-        <div className="section-tag">
-          <Droplets size={15} />
-          OUR PRODUCT COLLECTION
-        </div>
-
-        <h2>
-          Find the Right RO for
-          <span> Your Home.</span>
-        </h2>
-
-        <p>
-          Explore our range of domestic water purifiers,
-          thoughtfully selected to bring reliable water
-          purification solutions to your home.
-        </p>
-
-      </div>
-
-      <div className="product-grid">
-        {domesticProducts.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-          />
-        ))}
-      </div>
-
-      <div className="catalogue-footer">
-        <div>
-          <MessageCircle size={21} />
-          <span>Need help choosing the right RO?</span>
-        </div>
-
-        <a href="#contact">
-          Talk to our team
-          <ArrowRight size={17} />
-        </a>
-      </div>
-
-    </section>
-  );
-}
-
-export default DomesticProducts;
+export default ProductCard;
