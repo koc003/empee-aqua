@@ -8,11 +8,15 @@ import {
   FileText,
   Info,
   Layers,
+  MessageCircle,
+  Phone,
+  Send,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 
 import { domesticProducts } from "../data/domesticProducts";
+import { businessInfo } from "../data/businessInfo";
 import Navbar from "../components/Navbar";
 import "./ProductDetails.css";
 
@@ -56,6 +60,7 @@ function ProductDetails() {
     );
   }
 
+  const isDomestic = product.category === "domestic";
   const hasPrice = typeof product.price === "number";
 
   const typeLabel =
@@ -64,6 +69,13 @@ function ProductDetails() {
       : product.type === "branded"
         ? "BRANDED PRODUCT"
         : null;
+
+  const hasPhone = Boolean(businessInfo.phoneDisplay && businessInfo.phoneHref);
+  const whatsappUrl = businessInfo.whatsappNumber
+    ? `https://wa.me/${businessInfo.whatsappNumber}?text=${encodeURIComponent(
+        `Hi ${businessInfo.shortName}, I want to book ${product.name}. Please share availability and installation details.`
+      )}`
+    : null;
 
   const hasWaterEligibility = Boolean(
     product.waterEligibility &&
@@ -163,12 +175,26 @@ function ProductDetails() {
               </div>
 
               <div className="details-cta-group">
+                {isDomestic && (
+                  <Link
+                    to={`/book-demo?productId=${product.id}`}
+                    className="details-primary-btn"
+                  >
+                    Book a Demo
+                    <ArrowUpRight size={17} aria-hidden="true" />
+                  </Link>
+                )}
+
                 <Link
-                  to={`/book-demo?productId=${product.id}`}
-                  className="details-primary-btn"
+                  to={`/request-quote?productId=${product.id}`}
+                  className={
+                    isDomestic
+                      ? "details-secondary-btn"
+                      : "details-primary-btn"
+                  }
                 >
-                  Book a Demo
-                  <ArrowUpRight size={17} aria-hidden="true" />
+                  <Send size={15} aria-hidden="true" />
+                  Request a Quote
                 </Link>
 
                 {product.specSheetUrl && (
@@ -184,10 +210,49 @@ function ProductDetails() {
                 )}
               </div>
 
+              {isDomestic && (
+                <div className="details-direct-book">
+                  <div className="direct-book-copy">
+                    <strong>Want to book now?</strong>
+                    <p>
+                      {hasPhone || whatsappUrl
+                        ? "Skip the wait — contact our team directly to confirm availability and installation."
+                        : "Direct phone and WhatsApp booking numbers will be published here shortly. Meanwhile, use Request a Quote or Book a Demo above."}
+                    </p>
+                  </div>
+
+                  {(hasPhone || whatsappUrl) && (
+                    <div className="direct-book-actions">
+                      {hasPhone && (
+                        <a
+                          href={`tel:${businessInfo.phoneHref}`}
+                          className="direct-call-link"
+                        >
+                          <Phone size={15} aria-hidden="true" />
+                          Call {businessInfo.phoneDisplay}
+                        </a>
+                      )}
+
+                      {whatsappUrl && (
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="direct-whatsapp-link"
+                        >
+                          <MessageCircle size={15} aria-hidden="true" />
+                          WhatsApp to Book
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <p className="details-demo-note">
-                Demo requests are not automatically confirmed. Our team
-                will contact you to verify your water source and finalize
-                the visit.
+                Demo and quote requests are not automatically confirmed.
+                Our team will contact you to verify your water source and
+                finalize details.
               </p>
             </div>
           </section>
@@ -328,8 +393,8 @@ function ProductDetails() {
                   Full filter stages, supported input TDS range, warranty
                   terms, and recent installation photos for this model will
                   be published once verified. In the meantime, book a demo
-                  and our team will guide you based on your local water
-                  quality.
+                  or request a quote and our team will guide you based on
+                  your local water quality.
                 </p>
               </div>
             </section>

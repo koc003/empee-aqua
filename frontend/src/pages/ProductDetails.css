@@ -222,6 +222,79 @@
   outline-offset: 2px;
 }
 
+.details-direct-book {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: #f1f8fd;
+  border: 1px solid #d7e8f6;
+}
+
+.direct-book-copy strong {
+  display: block;
+  font-size: 14px;
+  color: #102a43;
+}
+
+.direct-book-copy p {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #526779;
+}
+
+.direct-book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.direct-call-link,
+.direct-whatsapp-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.direct-call-link {
+  background: #ffffff;
+  border: 1px solid #c9dff2;
+  color: #0877c9;
+}
+
+.direct-call-link:hover {
+  background: #e8f4ff;
+  border-color: #0877c9;
+}
+
+.direct-whatsapp-link {
+  background: #ffffff;
+  border: 1px solid #c9dff2;
+  color: #102a43;
+}
+
+.direct-whatsapp-link:hover {
+  background: #e8f4ff;
+  border-color: #0877c9;
+  color: #0877c9;
+}
+
+.direct-call-link:focus-visible,
+.direct-whatsapp-link:focus-visible {
+  outline: 2px solid #0877c9;
+  outline-offset: 2px;
+}
+
 .details-demo-note {
   margin-top: 16px;
   padding: 12px 14px;
@@ -521,5 +594,14 @@
   .details-pending-card {
     flex-direction: column;
     padding: 20px 18px;
+  }
+
+  .direct-book-actions {
+    flex-direction: column;
+  }
+
+  .direct-call-link,
+  .direct-whatsapp-link {
+    width: 100%;
   }
 }
