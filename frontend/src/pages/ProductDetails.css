@@ -1,0 +1,525 @@
+.product-details-page {
+  min-height: 100vh;
+  padding: 50px 6% 80px;
+  background: #f5f9fc;
+}
+
+.product-details-container {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.details-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #0877c9;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 26px;
+}
+
+.details-back:hover {
+  color: #075b99;
+}
+
+/* Hero overview card */
+
+.details-hero-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  background: #ffffff;
+  border: 1px solid #e5edf4;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 10px 35px #102a4308;
+}
+
+.details-image-panel {
+  position: relative;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f8fd;
+}
+
+.details-image-panel img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 32px;
+}
+
+.details-image-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: #0877c9;
+  background: linear-gradient(145deg, #e5f4ff, #f5faff);
+}
+
+.details-image-placeholder span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.details-badge {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  background: #ffffff;
+  color: #0877c9;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px #102a4310;
+}
+
+.details-type {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  padding: 6px 10px;
+  background: #ffffffdf;
+  color: #526779;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+}
+
+.details-summary-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 34px;
+}
+
+.details-brand {
+  color: #0877c9;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+}
+
+.details-summary-panel h1 {
+  margin-top: 10px;
+  font-size: clamp(26px, 3.2vw, 34px);
+  line-height: 1.2;
+  color: #102a43;
+}
+
+.details-tech {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0877c9;
+}
+
+.details-description {
+  margin-top: 14px;
+  color: #627d98;
+  font-size: 14.5px;
+  line-height: 1.75;
+}
+
+.details-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.details-features span {
+  padding: 6px 10px;
+  background: #f0f6fa;
+  color: #526779;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.details-price-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #edf1f5;
+}
+
+.details-price-box span {
+  font-size: 12px;
+  color: #829ab1;
+}
+
+.details-price-box strong {
+  font-size: 22px;
+  color: #102a43;
+}
+
+.details-cta-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.details-primary-btn,
+.details-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 22px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.details-primary-btn {
+  background: #0877c9;
+  border: 1px solid #0877c9;
+  color: #ffffff;
+}
+
+.details-primary-btn:hover {
+  background: #075b99;
+  border-color: #075b99;
+}
+
+.details-secondary-btn {
+  background: #ffffff;
+  border: 1px solid #d7e5f0;
+  color: #102a43;
+}
+
+.details-secondary-btn:hover {
+  background: #f1f8fd;
+  border-color: #0877c9;
+  color: #0877c9;
+}
+
+.details-primary-btn:focus-visible,
+.details-secondary-btn:focus-visible {
+  outline: 2px solid #0877c9;
+  outline-offset: 2px;
+}
+
+.details-demo-note {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f3f8fc;
+  color: #526779;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/* Detailed sections stack */
+
+.details-sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin-top: 26px;
+}
+
+.details-card {
+  padding: 28px 32px;
+  background: #ffffff;
+  border: 1px solid #e5edf4;
+  border-radius: 16px;
+  box-shadow: 0 10px 35px #102a4306;
+}
+
+.details-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  color: #102a43;
+}
+
+.details-card-header svg {
+  color: #0877c9;
+  flex-shrink: 0;
+}
+
+.details-card-header h2 {
+  font-size: 20px;
+  color: #102a43;
+}
+
+/* Water eligibility */
+
+.eligibility-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.eligibility-item {
+  padding: 16px;
+  border-radius: 10px;
+  background: #f5f9fc;
+  border: 1px solid #eaf0f5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eligibility-item span {
+  font-size: 12px;
+  color: #627d98;
+}
+
+.eligibility-item strong {
+  font-size: 15px;
+  color: #102a43;
+}
+
+/* Filtration stages */
+
+.stages-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stage-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #f9fcff;
+  border: 1px solid #eaf0f5;
+}
+
+.stage-number {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #e8f4ff;
+  color: #0877c9;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stage-item h3 {
+  font-size: 15px;
+  color: #102a43;
+}
+
+.stage-item p {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #627d98;
+}
+
+/* Specs table */
+
+.specs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+
+.spec-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf1f5;
+  font-size: 14px;
+}
+
+.spec-row dt {
+  color: #627d98;
+}
+
+.spec-row dd {
+  font-weight: 600;
+  color: #102a43;
+  text-align: right;
+}
+
+.warranty-box {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #e8f4ff;
+  color: #102a43;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.warranty-box svg {
+  color: #0877c9;
+  flex-shrink: 0;
+}
+
+/* Installation gallery */
+
+.installation-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.installation-figure {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #eaf0f5;
+  background: #f5f9fc;
+}
+
+.installation-figure img {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  display: block;
+}
+
+.installation-figure figcaption {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: #526779;
+}
+
+/* Pending verification notice */
+
+.details-pending-card {
+  margin-top: 26px;
+  padding: 24px 26px;
+  background: #ffffff;
+  border: 1px solid #e5edf4;
+  border-radius: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.details-pending-card svg {
+  color: #0877c9;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.details-pending-card h2 {
+  font-size: 17px;
+  color: #102a43;
+}
+
+.details-pending-card p {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #627d98;
+}
+
+/* Not found state */
+
+.details-not-found {
+  padding: 64px 30px;
+  background: #ffffff;
+  border: 1px solid #e5edf4;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.details-not-found > svg {
+  color: #0877c9;
+}
+
+.details-not-found h1 {
+  margin-top: 18px;
+  color: #102a43;
+  font-size: 28px;
+}
+
+.details-not-found p {
+  max-width: 460px;
+  margin: 12px auto 24px;
+  color: #627d98;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+/* Responsive */
+
+@media (max-width: 860px) {
+  .details-hero-card {
+    grid-template-columns: 1fr;
+  }
+
+  .details-image-panel,
+  .details-image-placeholder {
+    min-height: 280px;
+  }
+
+  .eligibility-grid,
+  .installation-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .specs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .product-details-page {
+    padding: 35px 5% 65px;
+  }
+
+  .details-summary-panel,
+  .details-card {
+    padding: 22px 18px;
+  }
+
+  .eligibility-grid,
+  .installation-gallery {
+    grid-template-columns: 1fr;
+  }
+
+  .details-cta-group {
+    flex-direction: column;
+  }
+
+  .details-primary-btn,
+  .details-secondary-btn {
+    width: 100%;
+  }
+
+  .details-pending-card {
+    flex-direction: column;
+    padding: 20px 18px;
+  }
+}

@@ -1,0 +1,343 @@
+import { useEffect } from "react";
+import { Link, useParams } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowUpRight,
+  Droplets,
+  FileText,
+  Info,
+  Layers,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+
+import { domesticProducts } from "../data/domesticProducts";
+import Navbar from "../components/Navbar";
+import "./ProductDetails.css";
+
+function ProductDetails() {
+  const { slug } = useParams();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [slug]);
+
+  const product = domesticProducts.find(
+    (item) => item.slug === slug || String(item.id) === slug
+  );
+
+  if (!product) {
+    return (
+      <>
+        <Navbar />
+
+        <main className="product-details-page">
+          <div className="product-details-container">
+            <Link to="/" className="details-back">
+              <ArrowLeft size={17} aria-hidden="true" />
+              Back to Home
+            </Link>
+
+            <div className="details-not-found">
+              <AlertCircle size={48} aria-hidden="true" />
+              <h1>Product Not Found</h1>
+              <p>
+                We could not find the water purifier you were looking for.
+                It may have been moved or renamed.
+              </p>
+              <Link to="/" className="details-primary-btn">
+                Return to Home
+              </Link>
+            </div>
+          </div>
+        </main>
+      </>
+    );
+  }
+
+  const hasPrice = typeof product.price === "number";
+
+  const typeLabel =
+    product.type === "own"
+      ? "EMPEE AQUA"
+      : product.type === "branded"
+        ? "BRANDED PRODUCT"
+        : null;
+
+  const hasWaterEligibility = Boolean(
+    product.waterEligibility &&
+      (product.waterEligibility.inputTdsRange ||
+        product.waterEligibility.suitableWaterSources?.length > 0 ||
+        product.waterEligibility.idealFor)
+  );
+
+  const hasFiltrationStages = product.filtrationStages?.length > 0;
+  const hasSpecifications = product.specifications?.length > 0;
+  const hasWarranty = Boolean(product.warranty);
+  const hasInstallationImages = product.installationImages?.length > 0;
+
+  const hasDetailedData =
+    hasWaterEligibility ||
+    hasFiltrationStages ||
+    hasSpecifications ||
+    hasWarranty ||
+    hasInstallationImages;
+
+  return (
+    <>
+      <Navbar />
+
+      <main className="product-details-page">
+        <div className="product-details-container">
+          <Link to="/" className="details-back">
+            <ArrowLeft size={17} aria-hidden="true" />
+            Back to Home
+          </Link>
+
+          {/* Product Overview Card */}
+          <section className="details-hero-card">
+            <div className="details-image-panel">
+              {product.badge && (
+                <span className="details-badge">
+                  <Sparkles size={13} aria-hidden="true" />
+                  {product.badge}
+                </span>
+              )}
+
+              {product.image ? (
+                <img src={product.image} alt={product.name} />
+              ) : (
+                <div className="details-image-placeholder">
+                  <Droplets
+                    size={76}
+                    strokeWidth={1.2}
+                    aria-hidden="true"
+                  />
+                  <span>PRODUCT IMAGE</span>
+                </div>
+              )}
+
+              {typeLabel && (
+                <span className="details-type">{typeLabel}</span>
+              )}
+            </div>
+
+            <div className="details-summary-panel">
+              {product.brand && (
+                <span className="details-brand">{product.brand}</span>
+              )}
+
+              <h1>{product.name}</h1>
+
+              {product.purificationTech && (
+                <p className="details-tech">{product.purificationTech}</p>
+              )}
+
+              {product.description && (
+                <p className="details-description">{product.description}</p>
+              )}
+
+              {product.features?.length > 0 && (
+                <div className="details-features">
+                  {product.features.map((feature, index) => (
+                    <span key={`${feature}-${index}`}>{feature}</span>
+                  ))}
+                </div>
+              )}
+
+              <div className="details-price-box">
+                {hasPrice ? (
+                  <>
+                    <span>Starting from</span>
+                    <strong>
+                      ₹{product.price.toLocaleString("en-IN")}
+                    </strong>
+                  </>
+                ) : (
+                  <>
+                    <span>Pricing</span>
+                    <strong>Enquire for price</strong>
+                  </>
+                )}
+              </div>
+
+              <div className="details-cta-group">
+                <Link
+                  to={`/book-demo?productId=${product.id}`}
+                  className="details-primary-btn"
+                >
+                  Book a Demo
+                  <ArrowUpRight size={17} aria-hidden="true" />
+                </Link>
+
+                {product.specSheetUrl && (
+                  <a
+                    href={product.specSheetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="details-secondary-btn"
+                  >
+                    <FileText size={16} aria-hidden="true" />
+                    Technical Spec Sheet (PDF)
+                  </a>
+                )}
+              </div>
+
+              <p className="details-demo-note">
+                Demo requests are not automatically confirmed. Our team
+                will contact you to verify your water source and finalize
+                the visit.
+              </p>
+            </div>
+          </section>
+
+          {/* Conditional Detailed Sections */}
+          {hasDetailedData ? (
+            <div className="details-sections-stack">
+              {hasWaterEligibility && (
+                <section className="details-card">
+                  <div className="details-card-header">
+                    <Droplets size={20} aria-hidden="true" />
+                    <h2>Water Eligibility &amp; Input TDS</h2>
+                  </div>
+
+                  <div className="eligibility-grid">
+                    {product.waterEligibility.inputTdsRange && (
+                      <div className="eligibility-item">
+                        <span>Supported Input TDS</span>
+                        <strong>
+                          {product.waterEligibility.inputTdsRange}
+                        </strong>
+                      </div>
+                    )}
+
+                    {product.waterEligibility.suitableWaterSources
+                      ?.length > 0 && (
+                      <div className="eligibility-item">
+                        <span>Suitable Water Sources</span>
+                        <strong>
+                          {product.waterEligibility.suitableWaterSources.join(
+                            ", "
+                          )}
+                        </strong>
+                      </div>
+                    )}
+
+                    {product.waterEligibility.idealFor && (
+                      <div className="eligibility-item">
+                        <span>Recommended For</span>
+                        <strong>{product.waterEligibility.idealFor}</strong>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {hasFiltrationStages && (
+                <section className="details-card">
+                  <div className="details-card-header">
+                    <Layers size={20} aria-hidden="true" />
+                    <h2>Filters &amp; Spares Breakdown</h2>
+                  </div>
+
+                  <ol className="stages-list">
+                    {product.filtrationStages.map((item, index) => (
+                      <li
+                        key={`${item.name}-${index}`}
+                        className="stage-item"
+                      >
+                        <span className="stage-number">
+                          {item.stage || index + 1}
+                        </span>
+                        <div>
+                          <h3>{item.name}</h3>
+                          {item.role && <p>{item.role}</p>}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+
+              {(hasSpecifications || hasWarranty) && (
+                <section className="details-card">
+                  <div className="details-card-header">
+                    <ShieldCheck size={20} aria-hidden="true" />
+                    <h2>Technical Specifications</h2>
+                  </div>
+
+                  {hasSpecifications && (
+                    <dl className="specs-grid">
+                      {product.specifications.map((spec, index) => (
+                        <div
+                          key={`${spec.label}-${index}`}
+                          className="spec-row"
+                        >
+                          <dt>{spec.label}</dt>
+                          <dd>{spec.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+
+                  {hasWarranty && (
+                    <div className="warranty-box">
+                      <ShieldCheck size={18} aria-hidden="true" />
+                      <span>{product.warranty}</span>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {hasInstallationImages && (
+                <section className="details-card">
+                  <div className="details-card-header">
+                    <Sparkles size={20} aria-hidden="true" />
+                    <h2>Recent Installations</h2>
+                  </div>
+
+                  <div className="installation-gallery">
+                    {product.installationImages.map((photo, index) => (
+                      <figure
+                        key={`${photo.src}-${index}`}
+                        className="installation-figure"
+                      >
+                        <img
+                          src={photo.src}
+                          alt={
+                            photo.caption ||
+                            `${product.name} installation ${index + 1}`
+                          }
+                        />
+                        {photo.caption && (
+                          <figcaption>{photo.caption}</figcaption>
+                        )}
+                      </figure>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          ) : (
+            <section className="details-pending-card">
+              <Info size={24} aria-hidden="true" />
+              <div>
+                <h2>Detailed Specifications Being Updated</h2>
+                <p>
+                  Full filter stages, supported input TDS range, warranty
+                  terms, and recent installation photos for this model will
+                  be published once verified. In the meantime, book a demo
+                  and our team will guide you based on your local water
+                  quality.
+                </p>
+              </div>
+            </section>
+          )}
+        </div>
+      </main>
+    </>
+  );
+}
+
+export default ProductDetails;
