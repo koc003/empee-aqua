@@ -90,11 +90,11 @@ function ProductCard({ product }) {
             </Link>
 
             <Link
-              to={`/book-demo?productId=${product.id}`}
+              to={`/book-now?productId=${product.id}`}
               className="product-demo-btn"
-              aria-label={`Book a demo for ${product.name}`}
+              aria-label={`Book ${product.name} now`}
             >
-              Book a Demo
+              Book Now
               <ArrowUpRight size={16} aria-hidden="true" />
             </Link>
           </div>

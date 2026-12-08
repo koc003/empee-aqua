@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowUpRight,
+  Calendar,
   Droplets,
   FileText,
   Info,
@@ -176,13 +177,23 @@ function ProductDetails() {
 
               <div className="details-cta-group">
                 {isDomestic && (
-                  <Link
-                    to={`/book-demo?productId=${product.id}`}
-                    className="details-primary-btn"
-                  >
-                    Book a Demo
-                    <ArrowUpRight size={17} aria-hidden="true" />
-                  </Link>
+                  <>
+                    <Link
+                      to={`/book-now?productId=${product.id}`}
+                      className="details-primary-btn"
+                    >
+                      Book Now
+                      <ArrowUpRight size={17} aria-hidden="true" />
+                    </Link>
+
+                    <Link
+                      to={`/book-demo?productId=${product.id}`}
+                      className="details-secondary-btn"
+                    >
+                      <Calendar size={15} aria-hidden="true" />
+                      Book a Demo
+                    </Link>
+                  </>
                 )}
 
                 <Link
@@ -213,11 +224,11 @@ function ProductDetails() {
               {isDomestic && (
                 <div className="details-direct-book">
                   <div className="direct-book-copy">
-                    <strong>Want to book now?</strong>
+                    <strong>Prefer to book directly by call or WhatsApp?</strong>
                     <p>
                       {hasPhone || whatsappUrl
-                        ? "Skip the wait — contact our team directly to confirm availability and installation."
-                        : "Direct phone and WhatsApp booking numbers will be published here shortly. Meanwhile, use Request a Quote or Book a Demo above."}
+                        ? "Contact our team directly to confirm stock availability and schedule installation."
+                        : "Direct phone and WhatsApp booking numbers will be published here shortly. Meanwhile, use Book Now, Book a Demo, or Request a Quote above."}
                     </p>
                   </div>
 
