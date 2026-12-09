@@ -51,3 +51,7 @@ export function apiPost(path, body) {
 export function apiGet(path) {
   return apiRequest(path, { method: "GET" });
 }
+
+export function apiPatch(path, body) {
+  return apiRequest(path, { method: "PATCH", body });
+}
