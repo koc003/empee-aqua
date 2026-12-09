@@ -1,5 +1,6 @@
 
 import { ArrowRight, ShieldCheck, Droplets } from "lucide-react";
+import { Link } from "react-router-dom";
 import "./Hero.css";
 
 function Hero() {
@@ -32,9 +33,9 @@ function Hero() {
             <ArrowRight size={18} />
           </a>
 
-          <a href="#contact" className="secondary-btn">
+          <Link to="/book-service" className="secondary-btn">
             Book a Service
-          </a>
+          </Link>
         </div>
 
         <div className="hero-trust">

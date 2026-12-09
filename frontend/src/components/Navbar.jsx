@@ -51,6 +51,7 @@ function Navbar() {
         <a href="/#commercial">Commercial RO</a>
         <a href="/#services">Services</a>
         <a href="/#about">About Us</a>
+        <a href="/#contact">Contact Us</a>
       </nav>
 
       <div className="nav-actions">
@@ -91,6 +92,9 @@ function Navbar() {
         </a>
         <a href="/#about" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
           About Us
+        </a>
+        <a href="/#contact" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
+          Contact Us
         </a>
         <Link to="/login" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
           Sign In
