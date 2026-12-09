@@ -1,3 +1,4 @@
+
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -21,6 +22,7 @@ import { domesticProducts } from "../data/domesticProducts";
 import { commercialProducts } from "../data/commercialProducts";
 import { businessInfo } from "../data/businessInfo";
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
 import "./ProductDetails.css";
 
 const ALL_PRODUCTS = [...domesticProducts, ...commercialProducts];
@@ -36,6 +38,7 @@ function ProductDetails() {
     (item) => item.slug === slug || String(item.id) === slug
   );
 
+  // Product not found
   if (!product) {
     return (
       <>
@@ -43,9 +46,9 @@ function ProductDetails() {
 
         <main className="product-details-page">
           <div className="product-details-container">
-            <Link to="/" className="details-back">
+            <Link to="/products" className="details-back">
               <ArrowLeft size={17} aria-hidden="true" />
-              Back to Home
+              Browse All Products
             </Link>
 
             <div className="details-not-found">
@@ -55,12 +58,14 @@ function ProductDetails() {
                 We could not find the water purification system you were looking
                 for. It may have been moved or renamed.
               </p>
-              <Link to="/" className="details-primary-btn">
-                Return to Home
+              <Link to="/products" className="details-primary-btn">
+                Browse All Products
               </Link>
             </div>
           </div>
         </main>
+
+        <Footer />
       </>
     );
   }
@@ -83,6 +88,7 @@ function ProductDetails() {
     : `/request-quote?type=commercial&productId=${product.id}`;
 
   const hasPhone = Boolean(businessInfo.phoneDisplay && businessInfo.phoneHref);
+
   const whatsappUrl = businessInfo.whatsappNumber
     ? `https://wa.me/${businessInfo.whatsappNumber}?text=${encodeURIComponent(
         `Hi ${businessInfo.shortName}, I want to book ${product.name}. Please share availability and installation details.`
@@ -114,9 +120,14 @@ function ProductDetails() {
 
       <main className="product-details-page">
         <div className="product-details-container">
-          <Link to="/" className="details-back">
+          <Link
+            to={`/products?category=${isDomestic ? "domestic" : "commercial"}`}
+            className="details-back"
+          >
             <ArrowLeft size={17} aria-hidden="true" />
-            Back to Home
+            {isDomestic
+              ? "Back to Domestic Models"
+              : "Back to Commercial Plants"}
           </Link>
 
           {/* Product Overview Card */}
@@ -247,7 +258,9 @@ function ProductDetails() {
               {isDomestic && (
                 <div className="details-direct-book">
                   <div className="direct-book-copy">
-                    <strong>Prefer to book directly by call or WhatsApp?</strong>
+                    <strong>
+                      Prefer to book directly by call or WhatsApp?
+                    </strong>
                     <p>
                       {hasPhone || whatsappUrl
                         ? "Contact our team directly to confirm stock availability and schedule installation."
@@ -311,8 +324,8 @@ function ProductDetails() {
                       </div>
                     )}
 
-                    {product.waterEligibility.suitableWaterSources
-                      ?.length > 0 && (
+                    {product.waterEligibility.suitableWaterSources?.length >
+                      0 && (
                       <div className="eligibility-item">
                         <span>Suitable Water Sources</span>
                         <strong>
@@ -437,6 +450,8 @@ function ProductDetails() {
           )}
         </div>
       </main>
+
+      <Footer />
     </>
   );
 }

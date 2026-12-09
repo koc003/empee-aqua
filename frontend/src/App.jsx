@@ -4,6 +4,7 @@ import BookDemo from "./pages/BookDemo";
 import BookNow from "./pages/BookNow";
 import BookService from "./pages/BookService";
 import Login from "./pages/Login";
+import NotFound from "./pages/NotFound";
 import ProductDetails from "./pages/ProductDetails";
 import Products from "./pages/Products";
 import RequestQuote from "./pages/RequestQuote";
@@ -20,6 +21,7 @@ function App() {
       <Route path="/book-service" element={<BookService />} />
       <Route path="/request-quote" element={<RequestQuote />} />
       <Route path="/login" element={<Login />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
