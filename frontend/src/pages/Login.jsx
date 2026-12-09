@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
-  CheckCircle,
   Droplets,
   Eye,
   EyeOff,
@@ -16,23 +15,39 @@ import {
 } from "lucide-react";
 
 import { businessInfo } from "../data/businessInfo";
+import { apiPost } from "../api/client";
+import { useAuth } from "../context/useAuth";
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
 import "./Login.css";
 
+function getDestinationForRole(role, redirectParam) {
+  if (role === "admin") return "/admin";
+  if (role === "technician") return "/technician";
+  if (redirectParam && redirectParam.startsWith("/")) {
+    return redirectParam;
+  }
+  return "/dashboard";
+}
+
 function Login() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const modeParam = searchParams.get("mode");
   const redirectParam = searchParams.get("redirect");
+
+  const { user, isAuthenticated, loginWithSession, updateUser } = useAuth();
 
   const [authMode, setAuthMode] = useState(
     modeParam === "signup" ? "signup" : "signin"
   );
   const [signInMethod, setSignInMethod] = useState("password"); // "password" | "otp"
   const [otpSent, setOtpSent] = useState(false);
+  const [devOtpHint, setDevOtpHint] = useState("");
   const [otpHintReason, setOtpHintReason] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [authResult, setAuthResult] = useState(null);
 
   const [signInData, setSignInData] = useState({
     identifier: "",
@@ -54,20 +69,34 @@ function Login() {
     existingCustomerNumber: "",
   });
 
+  const [newPasswordData, setNewPasswordData] = useState({
+    newPassword: "",
+    confirmNewPassword: "",
+  });
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [authMode]);
+
+  // Redirect already-authenticated users unless they must complete first-time password reset
+  useEffect(() => {
+    if (isAuthenticated && user && !user.must_change_password) {
+      navigate(getDestinationForRole(user.role, redirectParam), {
+        replace: true,
+      });
+    }
+  }, [isAuthenticated, user, navigate, redirectParam]);
 
   function switchMode(nextMode) {
     setAuthMode(nextMode);
     setErrorMessage("");
     setShowPassword(false);
-    setAuthResult(null);
   }
 
   function switchSignInMethod(method, reason = "") {
     setSignInMethod(method);
     setOtpSent(false);
+    setDevOtpHint("");
     setOtpHintReason(reason);
     setErrorMessage("");
     setOtpData((prev) => ({ ...prev, otpCode: "" }));
@@ -100,21 +129,41 @@ function Login() {
     }));
   }
 
-  function handleSignInSubmit(event) {
-    event.preventDefault();
+  function handleNewPasswordChange(event) {
+    const { name, value } = event.target;
     setErrorMessage("");
-
-    // Backend authentication, legacy initial-password check (forcing reset on first login),
-    // and role routing (Customer / Technician / Admin) will be connected in Phase 2.
-    setAuthResult({
-      action: "signin",
-      method: "password",
-      identifier: signInData.identifier,
-      redirectTarget: redirectParam || "/dashboard",
-    });
+    setNewPasswordData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   }
 
-  function handleSendOtp(event) {
+  async function handleSignInSubmit(event) {
+    event.preventDefault();
+    setErrorMessage("");
+    setSubmitting(true);
+
+    try {
+      const response = await apiPost("/api/auth/login", {
+        identifier: signInData.identifier,
+        password: signInData.password,
+      });
+
+      loginWithSession(response);
+
+      if (!response.user?.must_change_password) {
+        navigate(getDestinationForRole(response.user?.role, redirectParam), {
+          replace: true,
+        });
+      }
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSendOtp(event) {
     event.preventDefault();
     setErrorMessage("");
 
@@ -123,28 +172,48 @@ function Login() {
       return;
     }
 
-    // Backend SMS/WhatsApp OTP dispatch will be connected in Phase 2.
-    setOtpSent(true);
+    setSubmitting(true);
+    try {
+      const response = await apiPost("/api/auth/otp/send", {
+        phone: otpData.phone,
+      });
+      setOtpSent(true);
+      setDevOtpHint(response.dev_otp || "");
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  function handleVerifyOtpSubmit(event) {
+  async function handleVerifyOtpSubmit(event) {
     event.preventDefault();
     setErrorMessage("");
 
-    if (!/^[0-9]{4,6}$/.test(otpData.otpCode)) {
-      setErrorMessage("Please enter the 6-digit OTP sent to your mobile.");
+    if (!/^[0-9]{6}$/.test(otpData.otpCode)) {
+      setErrorMessage("Please enter the 6-digit OTP.");
       return;
     }
 
-    setAuthResult({
-      action: "signin",
-      method: "otp",
-      identifier: otpData.phone,
-      redirectTarget: redirectParam || "/dashboard",
-    });
+    setSubmitting(true);
+    try {
+      const response = await apiPost("/api/auth/otp/verify", {
+        phone: otpData.phone,
+        otp_code: otpData.otpCode,
+      });
+
+      loginWithSession(response);
+      navigate(getDestinationForRole(response.user?.role, redirectParam), {
+        replace: true,
+      });
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  function handleSignUpSubmit(event) {
+  async function handleSignUpSubmit(event) {
     event.preventDefault();
     setErrorMessage("");
 
@@ -153,20 +222,64 @@ function Login() {
       return;
     }
 
-    // Backend account creation & optional legacy customer verification link
-    // will be connected in Phase 2.
-    setAuthResult({
-      action: "signup",
-      fullName: signUpData.fullName,
-      email: signUpData.email,
-      phone: signUpData.phone,
-      isExistingCustomer: signUpData.isExistingCustomer,
-      existingCustomerNumber: signUpData.existingCustomerNumber.trim() || null,
-      redirectTarget: redirectParam || "/dashboard",
-    });
+    setSubmitting(true);
+    try {
+      const response = await apiPost("/api/auth/register", {
+        full_name: signUpData.fullName,
+        phone: signUpData.phone,
+        email: signUpData.email,
+        password: signUpData.password,
+        is_existing_customer: signUpData.isExistingCustomer,
+        existing_customer_number:
+          signUpData.existingCustomerNumber.trim() || null,
+      });
+
+      loginWithSession(response);
+      navigate(getDestinationForRole(response.user?.role, redirectParam), {
+        replace: true,
+      });
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleForcePasswordChange(event) {
+    event.preventDefault();
+    setErrorMessage("");
+
+    if (newPasswordData.newPassword.length < 8) {
+      setErrorMessage("Please choose a password with at least 8 characters.");
+      return;
+    }
+
+    if (newPasswordData.newPassword !== newPasswordData.confirmNewPassword) {
+      setErrorMessage("Passwords do not match. Please re-enter carefully.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await apiPost("/api/auth/change-password", {
+        new_password: newPasswordData.newPassword,
+      });
+
+      updateUser(response.user);
+      navigate(getDestinationForRole(response.user?.role, redirectParam), {
+        replace: true,
+      });
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const isSignUp = authMode === "signup";
+  const mustSetPersonalPassword = Boolean(
+    isAuthenticated && user?.must_change_password
+  );
 
   return (
     <>
@@ -179,59 +292,97 @@ function Login() {
             Back to Home
           </Link>
 
-          {authResult ? (
-            <section className="auth-success-card">
-              <CheckCircle size={52} aria-hidden="true" />
+          {mustSetPersonalPassword ? (
+            /* Mandatory First-Time Password Setup for Legacy Register Customers */
+            <div className="auth-card">
+              <div className="auth-header">
+                <div className="auth-tag">
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  FIRST-TIME SECURITY SETUP
+                </div>
 
-              <h1>
-                {authResult.action === "signup"
-                  ? "Registration Form Validated"
-                  : authResult.method === "otp"
-                    ? "OTP Sign-In Validated"
-                    : "Sign-In Form Validated"}
-              </h1>
+                <h1>Set Your Personal Password</h1>
 
-              <p className="auth-success-lead">
-                Frontend validation passed. Live authentication, role-based
-                dashboards (Customer, Technician, and Admin), and session
-                redirects to <strong>{authResult.redirectTarget}</strong> will
-                be enabled once the Flask backend is connected.
-              </p>
-
-              {authResult.action === "signup" &&
-                authResult.isExistingCustomer && (
-                  <div className="auth-link-notice">
-                    <ShieldCheck size={19} aria-hidden="true" />
-                    <span>
-                      Existing customer linking requested
-                      {authResult.existingCustomerNumber
-                        ? ` (Customer #${authResult.existingCustomerNumber})`
-                        : ""}
-                      . Your profile will be matched and verified against{" "}
-                      {businessInfo.shortName}&apos;s customer records once
-                      backend services are active.
-                    </span>
-                  </div>
-                )}
-
-              <div className="auth-success-actions">
-                <Link to="/" className="auth-primary-btn">
-                  Return to Home
-                </Link>
-
-                {redirectParam === "/dashboard/services" && (
-                  <Link to="/book-service" className="auth-secondary-btn">
-                    Back to Service Options
-                  </Link>
-                )}
+                <p>
+                  Welcome, <strong>{user.full_name}</strong>! Because you signed
+                  in with your initial register password, please choose a
+                  private password to protect your address, RO units, and
+                  service history.
+                </p>
               </div>
-            </section>
+
+              {errorMessage && (
+                <div className="auth-error" role="alert">
+                  {errorMessage}
+                </div>
+              )}
+
+              <form className="auth-form" onSubmit={handleForcePasswordChange}>
+                <div className="auth-group">
+                  <label htmlFor="new-password">New Personal Password *</label>
+                  <div className="auth-password-wrap">
+                    <input
+                      id="new-password"
+                      name="newPassword"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      minLength={8}
+                      placeholder="Minimum 8 characters"
+                      value={newPasswordData.newPassword}
+                      onChange={handleNewPasswordChange}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-eye-btn"
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      onClick={() => setShowPassword((prev) => !prev)}
+                    >
+                      {showPassword ? (
+                        <EyeOff size={17} aria-hidden="true" />
+                      ) : (
+                        <Eye size={17} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="auth-group">
+                  <label htmlFor="confirm-new-password">
+                    Confirm New Password *
+                  </label>
+                  <input
+                    id="confirm-new-password"
+                    name="confirmNewPassword"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    minLength={8}
+                    placeholder="Re-enter your new password"
+                    value={newPasswordData.confirmNewPassword}
+                    onChange={handleNewPasswordChange}
+                    required
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="auth-submit-btn"
+                  disabled={submitting}
+                >
+                  {submitting
+                    ? "Saving Password..."
+                    : "Save Password & Continue to Dashboard"}
+                </button>
+              </form>
+            </div>
           ) : (
             <div className="auth-card">
               <div className="auth-header">
                 <div className="auth-tag">
                   <Droplets size={15} aria-hidden="true" />
-                  EMPEE AQUA CUSTOMER PORTAL
+                  EMPEE AQUA PORTAL
                 </div>
 
                 <h1>
@@ -416,8 +567,12 @@ function Login() {
                         </div>
                       </div>
 
-                      <button type="submit" className="auth-submit-btn">
-                        Sign In
+                      <button
+                        type="submit"
+                        className="auth-submit-btn"
+                        disabled={submitting}
+                      >
+                        {submitting ? "Signing In..." : "Sign In"}
                       </button>
 
                       <p className="auth-switch-prompt">
@@ -477,6 +632,7 @@ function Login() {
                               className="auth-forgot-link"
                               onClick={() => {
                                 setOtpSent(false);
+                                setDevOtpHint("");
                                 setOtpData((prev) => ({
                                   ...prev,
                                   otpCode: "",
@@ -492,7 +648,7 @@ function Login() {
                             name="otpCode"
                             type="text"
                             inputMode="numeric"
-                            pattern="[0-9]{4,6}"
+                            pattern="[0-9]{6}"
                             maxLength={6}
                             autoComplete="one-time-code"
                             placeholder="Enter 6-digit OTP"
@@ -501,14 +657,23 @@ function Login() {
                             required
                           />
                           <span className="auth-field-hint">
-                            OTP verification will send a real SMS/WhatsApp code
-                            once backend integration is connected.
+                            {devOtpHint
+                              ? `Dev OTP: ${devOtpHint}`
+                              : "Check your Flask server terminal logs for the 6-digit OTP in local development."}
                           </span>
                         </div>
                       )}
 
-                      <button type="submit" className="auth-submit-btn">
-                        {otpSent ? "Verify OTP & Sign In" : "Send OTP"}
+                      <button
+                        type="submit"
+                        className="auth-submit-btn"
+                        disabled={submitting}
+                      >
+                        {submitting
+                          ? "Please wait..."
+                          : otpSent
+                            ? "Verify OTP & Sign In"
+                            : "Send OTP"}
                       </button>
 
                       <p className="auth-switch-prompt">
@@ -658,8 +823,14 @@ function Login() {
                     )}
                   </div>
 
-                  <button type="submit" className="auth-submit-btn">
-                    Create Customer Account
+                  <button
+                    type="submit"
+                    className="auth-submit-btn"
+                    disabled={submitting}
+                  >
+                    {submitting
+                      ? "Creating Account..."
+                      : "Create Customer Account"}
                   </button>
 
                   <p className="auth-switch-prompt">
@@ -686,6 +857,8 @@ function Login() {
           )}
         </div>
       </main>
+
+      <Footer />
     </>
   );
 }

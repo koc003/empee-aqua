@@ -1,8 +1,10 @@
 import { Routes, Route } from "react-router-dom";
+import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import BookDemo from "./pages/BookDemo";
 import BookNow from "./pages/BookNow";
 import BookService from "./pages/BookService";
+import CustomerDashboard from "./pages/CustomerDashboard";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
 import ProductDetails from "./pages/ProductDetails";
@@ -21,6 +23,25 @@ function App() {
       <Route path="/book-service" element={<BookService />} />
       <Route path="/request-quote" element={<RequestQuote />} />
       <Route path="/login" element={<Login />} />
+
+      {/* Customer Portal */}
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute allowedRoles={["customer"]}>
+            <CustomerDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard/services"
+        element={
+          <ProtectedRoute allowedRoles={["customer"]}>
+            <CustomerDashboard />
+          </ProtectedRoute>
+        }
+      />
+
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

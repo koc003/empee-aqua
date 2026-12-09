@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -7,6 +8,7 @@ import {
   Droplets,
   Factory,
   Menu,
+  RefreshCw,
   Search,
   X,
 } from "lucide-react";
@@ -35,6 +37,15 @@ function matchesSearchQuery(product, normalizedQuery) {
   return searchableParts.includes(normalizedQuery);
 }
 
+function isSameAsUpgradeModel(product, upgradeContext) {
+  if (!upgradeContext?.modelName) return false;
+
+  return (
+    product.name.trim().toLowerCase() ===
+    upgradeContext.modelName.trim().toLowerCase()
+  );
+}
+
 function Products() {
   const [searchParams] = useSearchParams();
   const categoryParam = searchParams.get("category");
@@ -42,6 +53,20 @@ function Products() {
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
+  const [upgradeContext, setUpgradeContext] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("empee_upgrade_context");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  function cancelUpgradeMode() {
+    sessionStorage.removeItem("empee_upgrade_context");
+    setUpgradeContext(null);
+  }
 
   const navRef = useRef(null);
   const domesticSectionRef = useRef(null);
@@ -108,6 +133,7 @@ function Products() {
 
   function scrollTrack(trackRef, direction) {
     if (!trackRef.current) return;
+
     const distance = direction === "left" ? -370 : 370;
     trackRef.current.scrollBy({ left: distance, behavior: "smooth" });
   }
@@ -128,6 +154,7 @@ function Products() {
           <div className="cat-brand-icon">
             <Droplets size={25} aria-hidden="true" />
           </div>
+
           <div className="cat-brand-text">
             <span>EMPEE AQUA</span>
             <small>WATER TREATMENT</small>
@@ -147,6 +174,7 @@ function Products() {
             className="cat-search-icon"
             aria-hidden="true"
           />
+
           <input
             type="search"
             value={searchQuery}
@@ -154,6 +182,7 @@ function Products() {
             placeholder="Search RO models..."
             aria-label="Search RO models by name or feature"
           />
+
           {searchQuery && (
             <button
               type="button"
@@ -213,6 +242,7 @@ function Products() {
                 className="cat-search-icon"
                 aria-hidden="true"
               />
+
               <input
                 type="search"
                 autoFocus
@@ -221,6 +251,7 @@ function Products() {
                 placeholder="Search domestic or commercial models..."
                 aria-label="Search RO models"
               />
+
               {searchQuery && (
                 <button
                   type="button"
@@ -248,6 +279,7 @@ function Products() {
           >
             Home
           </Link>
+
           <a
             href="#catalogue-domestic"
             onClick={() => setMobileMenuOpen(false)}
@@ -255,6 +287,7 @@ function Products() {
           >
             Domestic RO Models
           </a>
+
           <a
             href="#catalogue-commercial"
             onClick={() => setMobileMenuOpen(false)}
@@ -267,6 +300,32 @@ function Products() {
 
       <main className="cat-main">
         {/* Live Search Status Banner */}
+        {upgradeContext && (
+          <div className="cat-upgrade-banner">
+            <div className="cat-container cat-upgrade-banner-inner">
+              <div className="cat-upgrade-banner-text">
+                <RefreshCw size={16} aria-hidden="true" />
+
+                <span>
+                  <strong>Upgrading from:</strong> {upgradeContext.modelName}
+                  {upgradeContext.brand ? ` (${upgradeContext.brand})` : ""} —
+                  Select your new model below and click{" "}
+                  <strong>Book Now</strong>; your details and exchange info
+                  will auto-fill.
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={cancelUpgradeMode}
+                className="cat-clear-link"
+              >
+                Cancel upgrade
+              </button>
+            </div>
+          </div>
+        )}
+
         {normalizedQuery && (
           <div className="cat-search-status">
             <div className="cat-container cat-search-status-inner">
@@ -275,6 +334,7 @@ function Products() {
                 {totalMatches === 1 ? "model" : "models"} matching{" "}
                 <strong>&ldquo;{searchQuery.trim()}&rdquo;</strong>
               </span>
+
               <button
                 type="button"
                 onClick={clearSearch}
@@ -292,12 +352,15 @@ function Products() {
             <div className="cat-container">
               <div className="cat-empty-card">
                 <Search size={42} aria-hidden="true" />
+
                 <h1>No matching RO models found</h1>
+
                 <p>
                   We couldn&apos;t find any domestic or commercial model
                   matching &ldquo;{searchQuery.trim()}&rdquo;. Try another
                   keyword, clear your search, or request a custom model quote.
                 </p>
+
                 <div className="cat-empty-actions">
                   <button
                     type="button"
@@ -306,6 +369,7 @@ function Products() {
                   >
                     Show All Models
                   </button>
+
                   <Link to="/request-quote" className="cat-secondary-btn">
                     Request Custom Quote
                     <ArrowUpRight size={16} aria-hidden="true" />
@@ -329,6 +393,7 @@ function Products() {
                       <div className="cat-section-tag">
                         <Droplets size={14} aria-hidden="true" />
                         DOMESTIC RO COLLECTION
+
                         <span className="cat-count-pill">
                           {filteredDomestic.length}
                         </span>
@@ -355,6 +420,7 @@ function Products() {
                       >
                         <ChevronLeft size={20} aria-hidden="true" />
                       </button>
+
                       <button
                         type="button"
                         className="cat-scroll-btn"
@@ -374,7 +440,13 @@ function Products() {
                   >
                     {filteredDomestic.map((product) => (
                       <div key={product.id} className="cat-card-slide">
-                        <ProductCard product={product} />
+                        <ProductCard
+                          product={product}
+                          isCurrentUpgradeModel={isSameAsUpgradeModel(
+                            product,
+                            upgradeContext
+                          )}
+                        />
                       </div>
                     ))}
                   </div>
@@ -395,6 +467,7 @@ function Products() {
                       <div className="cat-section-tag">
                         <Factory size={14} aria-hidden="true" />
                         COMMERCIAL &amp; INDUSTRIAL COLLECTION
+
                         <span className="cat-count-pill">
                           {filteredCommercial.length}
                         </span>
@@ -422,6 +495,7 @@ function Products() {
                       >
                         <ChevronLeft size={20} aria-hidden="true" />
                       </button>
+
                       <button
                         type="button"
                         className="cat-scroll-btn"
@@ -441,7 +515,13 @@ function Products() {
                   >
                     {filteredCommercial.map((product) => (
                       <div key={product.id} className="cat-card-slide">
-                        <ProductCard product={product} />
+                        <ProductCard
+                          product={product}
+                          isCurrentUpgradeModel={isSameAsUpgradeModel(
+                            product,
+                            upgradeContext
+                          )}
+                        />
                       </div>
                     ))}
                   </div>
@@ -449,11 +529,14 @@ function Products() {
                   {/* Unified Bottom Consultation Note */}
                   <div className="cat-commercial-note">
                     <div>
-                      <strong>Need a custom LPH capacity not listed above?</strong>
+                      <strong>
+                        Need a custom LPH capacity not listed above?
+                      </strong>
+
                       <p>
-                        Share your raw water source, approximate TDS, installation
-                        space, and budget to receive a tailored commercial
-                        quotation.
+                        Share your raw water source, approximate TDS,
+                        installation space, and budget to receive a tailored
+                        commercial quotation.
                       </p>
                     </div>
 

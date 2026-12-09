@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -11,12 +12,34 @@ import {
 
 import { domesticProducts } from "../data/domesticProducts";
 import { businessInfo } from "../data/businessInfo";
+import { apiPost } from "../api/client";
+import { useAuth } from "../context/useAuth";
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
 import "./BookNow.css";
+
+const UPGRADE_STORAGE_KEY = "empee_upgrade_context";
+
+function readUpgradeContext() {
+  try {
+    const raw = sessionStorage.getItem(UPGRADE_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanPlaceholder(value) {
+  if (!value) return "";
+  const lower = value.toLowerCase();
+  if (lower.includes("pending update")) return "";
+  return value;
+}
 
 function BookNow() {
   const [searchParams] = useSearchParams();
   const productIdParam = searchParams.get("productId");
+  const { customer, isAuthenticated } = useAuth();
 
   const initialProduct = domesticProducts.find(
     (product) => String(product.id) === productIdParam
@@ -26,20 +49,47 @@ function BookNow() {
     window.scrollTo(0, 0);
   }, []);
 
-  const [formData, setFormData] = useState({
-    productId: initialProduct ? String(initialProduct.id) : "",
-    fullName: "",
-    phone: "",
-    city: "",
-    address: "",
-    preferredDate: "",
-    preferredTime: "",
-    hasOldRoExchange: false,
-    oldRoBrandOrModel: "",
-    paymentPreference: "pay_on_installation",
-    notes: "",
+  const [upgradeContext] = useState(() => readUpgradeContext());
+  const [hydratedCustomerId, setHydratedCustomerId] = useState(
+    () => customer?.id ?? null
+  );
+
+  const [formData, setFormData] = useState(() => {
+    const existingUnitText = upgradeContext
+      ? `${upgradeContext.modelName}${
+          upgradeContext.brand ? ` (${upgradeContext.brand})` : ""
+        }`
+      : "";
+
+    return {
+      productId: initialProduct ? String(initialProduct.id) : "",
+      fullName: customer?.full_name || "",
+      phone: customer?.phone || "",
+      city: cleanPlaceholder(customer?.city),
+      address: cleanPlaceholder(customer?.address),
+      preferredDate: "",
+      preferredTime: "",
+      hasOldRoExchange: Boolean(upgradeContext),
+      oldRoBrandOrModel: existingUnitText,
+      paymentPreference: "pay_on_installation",
+      notes: "",
+    };
   });
 
+  // Auto-fill if AuthContext finishes hydrating customer profile after initial mount
+  if (customer && customer.id !== hydratedCustomerId) {
+    setHydratedCustomerId(customer.id);
+    setFormData((prev) => ({
+      ...prev,
+      fullName: prev.fullName || customer.full_name || "",
+      phone: prev.phone || customer.phone || "",
+      city: prev.city || cleanPlaceholder(customer.city),
+      address: prev.address || cleanPlaceholder(customer.address),
+    }));
+  }
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [bookingConfirmation, setBookingConfirmation] = useState(null);
 
   const selectedProduct = domesticProducts.find(
@@ -53,6 +103,7 @@ function BookNow() {
 
   function handleChange(event) {
     const { name, value, type, checked } = event.target;
+    setSubmitError("");
 
     setFormData((previousData) => ({
       ...previousData,
@@ -60,23 +111,49 @@ function BookNow() {
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    setSubmitError("");
+    setSubmitting(true);
 
-    const now = new Date();
-    const dateStamp = now.toISOString().slice(0, 10).replace(/-/g, "");
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    try {
+      const response = await apiPost("/api/bookings", {
+        product_id: formData.productId || null,
+        product_name: selectedProduct
+          ? selectedProduct.name
+          : "Domestic RO Unit",
+        full_name: formData.fullName,
+        phone: formData.phone,
+        city: formData.city,
+        address: formData.address,
+        preferred_date: formData.preferredDate,
+        preferred_time: formData.preferredTime,
+        has_old_ro_exchange: formData.hasOldRoExchange,
+        old_ro_details: formData.oldRoBrandOrModel,
+        payment_preference: formData.paymentPreference,
+        notes: formData.notes,
+      });
 
-    // Backend order creation & Razorpay integration will be connected in Phase 2.
-    setBookingConfirmation({
-      bookingRef: `EA-BK-${dateStamp}-${randomSuffix}`,
-      productName: selectedProduct ? selectedProduct.name : "Domestic RO Unit",
-      productBrand: selectedProduct ? selectedProduct.brand : businessInfo.shortName,
-      price: hasSelectedPrice ? selectedProduct.price : null,
-      ...formData,
-    });
+      sessionStorage.removeItem(UPGRADE_STORAGE_KEY);
+      const saved = response.booking;
 
-    window.scrollTo(0, 0);
+      setBookingConfirmation({
+        bookingRef: saved.booking_ref,
+        productName: saved.product_name,
+        fullName: saved.full_name,
+        phone: saved.phone,
+        preferredDate: saved.preferred_date,
+        preferredTime: saved.preferred_time,
+        hasOldRoExchange: saved.has_old_ro_exchange,
+        oldRoBrandOrModel: saved.old_ro_details,
+      });
+
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setSubmitError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -94,30 +171,34 @@ function BookNow() {
             <section className="bn-success-card">
               <CheckCircle size={54} aria-hidden="true" />
 
-              <h1>Booking Request Received</h1>
+              <h1>Booking Request Confirmed</h1>
 
               <p className="bn-success-lead">
-                Frontend validation passed. Once backend integration is active,
-                this order request will be recorded directly for{" "}
-                {businessInfo.shortName} to confirm stock, final price, and your
-                installation visit.
+                Your domestic RO booking has been recorded with{" "}
+                {businessInfo.shortName}. Our team will call you shortly to
+                confirm availability, final pricing, and your installation
+                visit.
               </p>
 
               <dl className="bn-confirmation-summary">
                 <div>
-                  <dt>Preview Reference</dt>
+                  <dt>Booking Reference</dt>
                   <dd>{bookingConfirmation.bookingRef}</dd>
                 </div>
+
                 <div>
                   <dt>Selected Model</dt>
                   <dd>{bookingConfirmation.productName}</dd>
                 </div>
+
                 <div>
                   <dt>Customer</dt>
                   <dd>
-                    {bookingConfirmation.fullName} ({bookingConfirmation.phone})
+                    {bookingConfirmation.fullName} (
+                    {bookingConfirmation.phone})
                   </dd>
                 </div>
+
                 <div>
                   <dt>Preferred Installation Slot</dt>
                   <dd>
@@ -125,6 +206,7 @@ function BookNow() {
                     {bookingConfirmation.preferredTime}
                   </dd>
                 </div>
+
                 {bookingConfirmation.hasOldRoExchange && (
                   <div>
                     <dt>Old RO Exchange</dt>
@@ -139,7 +221,18 @@ function BookNow() {
               </dl>
 
               <div className="bn-success-actions">
-                <Link to="/" className="bn-primary-btn">
+                {isAuthenticated && (
+                  <Link to="/dashboard" className="bn-primary-btn">
+                    View Booking Status in Dashboard
+                  </Link>
+                )}
+
+                <Link
+                  to="/"
+                  className={
+                    isAuthenticated ? "bn-secondary-btn" : "bn-primary-btn"
+                  }
+                >
                   Return to Home
                 </Link>
               </div>
@@ -149,25 +242,39 @@ function BookNow() {
               <div className="bn-heading">
                 <div className="bn-tag">
                   <Droplets size={15} aria-hidden="true" />
-                  DIRECT INSTALLATION BOOKING
+                  {upgradeContext
+                    ? "EXISTING MODEL UPGRADE BOOKING"
+                    : "DIRECT INSTALLATION BOOKING"}
                 </div>
 
-                <h1>Book Your Domestic RO</h1>
+                <h1>
+                  {upgradeContext
+                    ? "Upgrade Your Domestic RO"
+                    : "Book Your Domestic RO"}
+                </h1>
 
                 <p>
-                  Reserve your water purifier and choose a convenient
-                  installation slot. Our team will call to confirm availability,
-                  exact pricing, and installation timing.
+                  {customer
+                    ? "Your saved customer details have been pre-filled below. Review your address, choose a convenient installation slot, and confirm."
+                    : "Reserve your water purifier and choose a convenient installation slot. Our team will call to confirm availability, exact pricing, and installation timing."}
                 </p>
               </div>
 
               <div className="bn-layout">
-                {/* Left Column: Booking Form */}
                 <form className="bn-form" onSubmit={handleSubmit}>
-                  <div className="bn-section-title">1. Selected RO Model</div>
+                  {submitError && (
+                    <div className="api-error-banner" role="alert">
+                      {submitError}
+                    </div>
+                  )}
+
+                  <div className="bn-section-title">
+                    1. Selected RO Model
+                  </div>
 
                   <div className="bn-group">
                     <label htmlFor="productId">Domestic RO Model *</label>
+
                     <select
                       id="productId"
                       name="productId"
@@ -176,11 +283,25 @@ function BookNow() {
                       required
                     >
                       <option value="">Select a domestic RO model</option>
-                      {domesticProducts.map((product) => (
-                        <option key={product.id} value={String(product.id)}>
-                          {product.name} ({product.brand})
-                        </option>
-                      ))}
+
+                      {domesticProducts.map((product) => {
+                        const isSameUpgradeModel = Boolean(
+                          upgradeContext?.modelName &&
+                            product.name.trim().toLowerCase() ===
+                              upgradeContext.modelName.trim().toLowerCase()
+                        );
+
+                        return (
+                          <option
+                            key={product.id}
+                            value={String(product.id)}
+                            disabled={isSameUpgradeModel}
+                          >
+                            {product.name} ({product.brand})
+                            {isSameUpgradeModel ? " — Current Model" : ""}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
 
@@ -257,7 +378,9 @@ function BookNow() {
 
                   <div className="bn-row">
                     <div className="bn-group">
-                      <label htmlFor="preferredDate">Preferred Date *</label>
+                      <label htmlFor="preferredDate">
+                        Preferred Date *
+                      </label>
                       <input
                         id="preferredDate"
                         name="preferredDate"
@@ -270,7 +393,9 @@ function BookNow() {
                     </div>
 
                     <div className="bn-group">
-                      <label htmlFor="preferredTime">Preferred Time *</label>
+                      <label htmlFor="preferredTime">
+                        Preferred Time *
+                      </label>
                       <select
                         id="preferredTime"
                         name="preferredTime"
@@ -286,7 +411,6 @@ function BookNow() {
                     </div>
                   </div>
 
-                  {/* Old RO Exchange Option */}
                   <div className="bn-exchange-box">
                     <label className="bn-checkbox-label">
                       <input
@@ -295,6 +419,7 @@ function BookNow() {
                         checked={formData.hasOldRoExchange}
                         onChange={handleChange}
                       />
+
                       <span>
                         <RefreshCw size={15} aria-hidden="true" />
                         I have an existing RO unit to exchange
@@ -328,6 +453,7 @@ function BookNow() {
                     <label htmlFor="paymentPreference">
                       Preferred Payment Mode
                     </label>
+
                     <select
                       id="paymentPreference"
                       name="paymentPreference"
@@ -363,12 +489,17 @@ function BookNow() {
                     installation.
                   </p>
 
-                  <button type="submit" className="bn-submit-btn">
-                    Confirm Booking Request
+                  <button
+                    type="submit"
+                    className="bn-submit-btn"
+                    disabled={submitting}
+                  >
+                    {submitting
+                      ? "Submitting Booking..."
+                      : "Confirm Booking Request"}
                   </button>
                 </form>
 
-                {/* Right Column: Live Order Summary Card */}
                 <aside className="bn-summary-card">
                   <h2>Order Summary</h2>
 
@@ -437,6 +568,7 @@ function BookNow() {
                         technician dispatch.
                       </span>
                     </li>
+
                     <li>
                       <ShieldCheck size={16} aria-hidden="true" />
                       <span>
@@ -451,6 +583,8 @@ function BookNow() {
           )}
         </div>
       </main>
+
+      <Footer />
     </>
   );
 }

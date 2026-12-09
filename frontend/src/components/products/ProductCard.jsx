@@ -1,5 +1,6 @@
 import {
   ArrowUpRight,
+  Ban,
   Droplets,
   Factory,
   Sparkles,
@@ -7,7 +8,7 @@ import {
 import { Link } from "react-router-dom";
 import "./ProductCard.css";
 
-function ProductCard({ product }) {
+function ProductCard({ product, isCurrentUpgradeModel = false }) {
   const isCommercial = product.category === "commercial";
   const hasPrice = typeof product.price === "number";
   const productDetailsPath = `/products/${product.slug || product.id}`;
@@ -23,13 +24,23 @@ function ProductCard({ product }) {
         : null;
 
   return (
-    <article className="product-card">
+    <article
+      className={`product-card ${
+        isCurrentUpgradeModel ? "product-card-current" : ""
+      }`}
+    >
       <div className="product-image">
-        {product.badge && (
-          <span className="product-badge">
-            <Sparkles size={13} aria-hidden="true" />
-            {product.badge}
+        {isCurrentUpgradeModel ? (
+          <span className="product-badge product-badge-current">
+            Current Model
           </span>
+        ) : (
+          product.badge && (
+            <span className="product-badge">
+              <Sparkles size={13} aria-hidden="true" />
+              {product.badge}
+            </span>
+          )
         )}
 
         {product.image ? (
@@ -105,7 +116,17 @@ function ProductCard({ product }) {
               View Details
             </Link>
 
-            {isCommercial ? (
+            {isCurrentUpgradeModel ? (
+              <button
+                type="button"
+                className="product-demo-btn product-btn-blocked"
+                disabled
+                title="You are currently upgrading from this model"
+              >
+                <Ban size={14} aria-hidden="true" />
+                Current Model
+              </button>
+            ) : isCommercial ? (
               <Link
                 to={`/request-quote?type=commercial&productId=${product.id}`}
                 className="product-demo-btn"

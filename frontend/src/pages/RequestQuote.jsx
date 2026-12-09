@@ -13,9 +13,14 @@ import {
 } from "lucide-react";
 
 import { domesticProducts } from "../data/domesticProducts";
+import { commercialProducts } from "../data/commercialProducts";
 import { businessInfo } from "../data/businessInfo";
+import { apiPost } from "../api/client";
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
 import "./RequestQuote.css";
+
+const ALL_PRODUCTS = [...domesticProducts, ...commercialProducts];
 
 function RequestQuote() {
   const [searchParams] = useSearchParams();
@@ -23,7 +28,7 @@ function RequestQuote() {
   const productIdParam = searchParams.get("productId");
   const typeParam = searchParams.get("type");
 
-  const matchedProduct = domesticProducts.find(
+  const matchedProduct = ALL_PRODUCTS.find(
     (product) => String(product.id) === productIdParam
   );
 
@@ -55,21 +60,25 @@ function RequestQuote() {
     notes: "",
   });
 
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [submittedBrief, setSubmittedBrief] = useState(null);
   const [copied, setCopied] = useState(false);
 
   const isCommercial = formData.enquiryCategory === "commercial";
 
   function handleCategoryChange(category) {
+    setSubmitError("");
     setFormData((previousData) => ({
       ...previousData,
       enquiryCategory: category,
-      productId: category === "commercial" ? "" : previousData.productId,
+      productId: "",
     }));
   }
 
   function handleChange(event) {
     const { name, value } = event.target;
+    setSubmitError("");
 
     setFormData((previousData) => ({
       ...previousData,
@@ -77,31 +86,72 @@ function RequestQuote() {
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    setSubmitError("");
+    setSubmitting(true);
 
-    const now = new Date();
-    const dateStamp = now.toISOString().slice(0, 10).replace(/-/g, "");
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-
-    const chosenProduct = domesticProducts.find(
+    const chosenProduct = ALL_PRODUCTS.find(
       (item) => String(item.id) === formData.productId
     );
 
-    // Structured payload designed to map directly to the future backend & admin quote builder
-    const brief = {
-      referenceNo: `EA-QR-${dateStamp}-${randomSuffix}`,
-      createdAt: now.toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }),
-      ...formData,
-      selectedProductName: chosenProduct ? chosenProduct.name : null,
-    };
+    const extraDetails = [
+      formData.applicationType
+        ? `Application: ${formData.applicationType}`
+        : null,
+      formData.dailyUsageHours
+        ? `Operating Hours: ${formData.dailyUsageHours}`
+        : null,
+      formData.timeline ? `Timeline: ${formData.timeline}` : null,
+      formData.notes ? formData.notes : null,
+    ]
+      .filter(Boolean)
+      .join(" | ");
 
-    setSubmittedBrief(brief);
-    window.scrollTo(0, 0);
+    try {
+      const response = await apiPost("/api/quotes", {
+        request_kind: "quote",
+        customer_type: formData.enquiryCategory,
+        product_id: formData.productId || null,
+        product_name: chosenProduct
+          ? chosenProduct.name
+          : formData.applicationType || null,
+        full_name: formData.fullName,
+        phone: formData.phone,
+        email: formData.email,
+        company_name: formData.organizationName,
+        gstin: formData.gstin,
+        city: formData.city,
+        address: formData.address,
+        water_source: formData.waterSource,
+        approx_tds: formData.approxTds,
+        required_lph: formData.requiredCapacity,
+        notes: extraDetails || null,
+      });
+
+      const saved = response.quote_request;
+
+      const brief = {
+        referenceNo: saved.reference_code,
+        createdAt: new Date(saved.created_at || Date.now()).toLocaleDateString(
+          "en-IN",
+          {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }
+        ),
+        ...formData,
+        selectedProductName: chosenProduct ? chosenProduct.name : null,
+      };
+
+      setSubmittedBrief(brief);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setSubmitError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function formatBriefAsText(brief) {
@@ -176,17 +226,17 @@ function RequestQuote() {
               <div className="quote-status-banner no-print">
                 <CheckCircle size={40} aria-hidden="true" />
                 <div>
-                  <h1>Quotation Request Format Generated</h1>
+                  <h1>Quotation Request Submitted</h1>
                   <p>
-                    Frontend validation passed. Once backend integration is
-                    connected, this structured brief will go straight to{" "}
-                    {businessInfo.shortName}&apos;s admin quotation desk to
-                    prepare your official quote and PO workflow.
+                    Your quotation brief has been logged with{" "}
+                    {businessInfo.shortName} under reference{" "}
+                    <strong>{submittedBrief.referenceNo}</strong>. Our team will
+                    review your water parameters and follow up with an official
+                    quote.
                   </p>
                 </div>
               </div>
 
-              {/* Structured Printable / Shareable Quotation Request Sheet */}
               <section className="quote-sheet">
                 <div className="quote-sheet-header">
                   <div>
@@ -198,7 +248,7 @@ function RequestQuote() {
 
                   <div className="quote-sheet-meta">
                     <div>
-                      <span>Preview Ref #</span>
+                      <span>Reference #</span>
                       <strong>{submittedBrief.referenceNo}</strong>
                     </div>
                     <div>
@@ -380,13 +430,18 @@ function RequestQuote() {
 
                 <p>
                   Share your water source and capacity requirements. We will
-                  structure your request for our engineering team to prepare
-                  an accurate quotation.
+                  structure your request for our engineering team to prepare an
+                  accurate quotation.
                 </p>
               </div>
 
               <form className="quote-form" onSubmit={handleSubmit}>
-                {/* Category Switcher */}
+                {submitError && (
+                  <div className="api-error-banner" role="alert">
+                    {submitError}
+                  </div>
+                )}
+
                 <div className="form-section-title">
                   1. Select Requirement Type
                 </div>
@@ -429,9 +484,11 @@ function RequestQuote() {
 
                 <div className="form-divider" />
 
-                {/* Contact & Organization Details */}
                 <div className="form-section-title">
-                  2. {isCommercial ? "Organization & Contact Details" : "Your Contact Details"}
+                  2.{" "}
+                  {isCommercial
+                    ? "Organization & Contact Details"
+                    : "Your Contact Details"}
                 </div>
 
                 {isCommercial && (
@@ -533,7 +590,8 @@ function RequestQuote() {
 
                 <div className="form-group">
                   <label htmlFor="address">
-                    Site / Installation Address {isCommercial ? "*" : "(Optional)"}
+                    Site / Installation Address{" "}
+                    {isCommercial ? "*" : "(Optional)"}
                   </label>
                   <textarea
                     id="address"
@@ -548,7 +606,6 @@ function RequestQuote() {
 
                 <div className="form-divider" />
 
-                {/* System & Water Parameters */}
                 <div className="form-section-title">
                   3. Water &amp; System Specifications
                 </div>
@@ -575,63 +632,86 @@ function RequestQuote() {
                     </select>
                   </div>
                 ) : (
-                  <div className="form-row">
+                  <>
                     <div className="form-group">
-                      <label htmlFor="applicationType">
-                        Application / System Type *
+                      <label htmlFor="productId">
+                        Reference Commercial Model (Optional)
                       </label>
                       <select
-                        id="applicationType"
-                        name="applicationType"
-                        value={formData.applicationType}
+                        id="productId"
+                        name="productId"
+                        value={formData.productId}
                         onChange={handleChange}
-                        required
                       >
-                        <option value="">Select application</option>
-                        <option value="Commercial Drinking Water RO">
-                          Commercial Drinking Water RO
+                        <option value="">
+                          Custom requirement — recommend based on site
                         </option>
-                        <option value="Industrial RO Plant">
-                          Industrial RO Plant
-                        </option>
-                        <option value="Water Softener System">
-                          Water Softener System
-                        </option>
-                        <option value="DM (Demineralization) / Process Water">
-                          DM (Demineralization) / Process Water
-                        </option>
-                        <option value="Custom Water Treatment Solution">
-                          Custom Water Treatment Solution
-                        </option>
+                        {commercialProducts.map((product) => (
+                          <option key={product.id} value={String(product.id)}>
+                            {product.name}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
-                    <div className="form-group">
-                      <label htmlFor="requiredCapacity">
-                        Required Output Capacity (LPH) *
-                      </label>
-                      <select
-                        id="requiredCapacity"
-                        name="requiredCapacity"
-                        value={formData.requiredCapacity}
-                        onChange={handleChange}
-                        required
-                      >
-                        <option value="">Select capacity</option>
-                        <option value="25 – 50 LPH">25 – 50 LPH</option>
-                        <option value="100 LPH">100 LPH</option>
-                        <option value="250 LPH">250 LPH</option>
-                        <option value="500 LPH">500 LPH</option>
-                        <option value="1000 LPH">1000 LPH</option>
-                        <option value="2000+ LPH (Custom)">
-                          2000+ LPH (Custom)
-                        </option>
-                        <option value="Not sure — need site assessment">
-                          Not sure — need site assessment
-                        </option>
-                      </select>
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label htmlFor="applicationType">
+                          Application / System Type *
+                        </label>
+                        <select
+                          id="applicationType"
+                          name="applicationType"
+                          value={formData.applicationType}
+                          onChange={handleChange}
+                          required
+                        >
+                          <option value="">Select application</option>
+                          <option value="Commercial Drinking Water RO">
+                            Commercial Drinking Water RO
+                          </option>
+                          <option value="Industrial RO Plant">
+                            Industrial RO Plant
+                          </option>
+                          <option value="Water Softener System">
+                            Water Softener System
+                          </option>
+                          <option value="DM (Demineralization) / Process Water">
+                            DM (Demineralization) / Process Water
+                          </option>
+                          <option value="Custom Water Treatment Solution">
+                            Custom Water Treatment Solution
+                          </option>
+                        </select>
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="requiredCapacity">
+                          Required Output Capacity (LPH) *
+                        </label>
+                        <select
+                          id="requiredCapacity"
+                          name="requiredCapacity"
+                          value={formData.requiredCapacity}
+                          onChange={handleChange}
+                          required
+                        >
+                          <option value="">Select capacity</option>
+                          <option value="25 – 50 LPH">25 – 50 LPH</option>
+                          <option value="100 LPH">100 LPH</option>
+                          <option value="250 LPH">250 LPH</option>
+                          <option value="500 LPH">500 LPH</option>
+                          <option value="1000 LPH">1000 LPH</option>
+                          <option value="2000+ LPH (Custom)">
+                            2000+ LPH (Custom)
+                          </option>
+                          <option value="Not sure — need site assessment">
+                            Not sure — need site assessment
+                          </option>
+                        </select>
+                      </div>
                     </div>
-                  </div>
+                  </>
                 )}
 
                 <div className="form-row">
@@ -653,9 +733,7 @@ function RequestQuote() {
                       <option value="Open Well / River Water">
                         Open Well / River Water
                       </option>
-                      <option value="Mixed / Not Sure">
-                        Mixed / Not Sure
-                      </option>
+                      <option value="Mixed / Not Sure">Mixed / Not Sure</option>
                     </select>
                   </div>
 
@@ -705,7 +783,9 @@ function RequestQuote() {
                     </div>
 
                     <div className="form-group">
-                      <label htmlFor="timeline">Expected Purchase Timeline</label>
+                      <label htmlFor="timeline">
+                        Expected Purchase Timeline
+                      </label>
                       <select
                         id="timeline"
                         name="timeline"
@@ -746,20 +826,29 @@ function RequestQuote() {
                 <div className="quote-notice">
                   <FileText size={16} aria-hidden="true" />
                   <span>
-                    Submitting generates a structured Quotation Request Brief.
-                    Final pricing is prepared by {businessInfo.shortName}{" "}
-                    after reviewing your raw water quality and site setup.
+                    Submitting saves your request and generates a structured
+                    Quotation Request Brief. Final pricing is prepared by{" "}
+                    {businessInfo.shortName} after reviewing your raw water
+                    quality and site setup.
                   </span>
                 </div>
 
-                <button type="submit" className="quote-submit">
-                  Generate Quotation Request
+                <button
+                  type="submit"
+                  className="quote-submit"
+                  disabled={submitting}
+                >
+                  {submitting
+                    ? "Submitting Quotation Request..."
+                    : "Generate Quotation Request"}
                 </button>
               </form>
             </>
           )}
         </div>
       </main>
+
+      <Footer />
     </>
   );
 }

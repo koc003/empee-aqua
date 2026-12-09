@@ -231,3 +231,29 @@
     grid-template-columns: 1fr;
   }
 }
+
+.product-card-current {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.product-card-current .product-image img,
+.product-card-current .product-placeholder {
+  filter: grayscale(40%);
+  opacity: 0.72;
+}
+
+.product-badge-current {
+  background: #334e68;
+  color: #ffffff;
+}
+
+.product-btn-blocked,
+.product-btn-blocked:hover {
+  border: 1px solid #cbd5e1;
+  background: #e2e8f0;
+  color: #64748b;
+  cursor: not-allowed;
+  pointer-events: auto;
+  filter: saturate(0.4);
+}

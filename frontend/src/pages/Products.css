@@ -574,3 +574,30 @@
     width: 100%;
   }
 }
+
+.cat-upgrade-banner {
+  padding: 13px 7%;
+  background: #e8f4ff;
+  border-bottom: 1px solid #c5dff5;
+}
+
+.cat-upgrade-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.cat-upgrade-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  color: #102a43;
+}
+
+.cat-upgrade-banner-text svg {
+  color: #0877c9;
+  flex-shrink: 0;
+}

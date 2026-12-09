@@ -13,11 +13,15 @@ import {
 
 import { servicesList } from "../data/servicesData";
 import { businessInfo } from "../data/businessInfo";
+import { apiPost } from "../api/client";
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
 import "./BookService.css";
 
 function BookService() {
   const [viewMode, setViewMode] = useState("gateway"); // "gateway" | "guest"
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [ticketConfirmation, setTicketConfirmation] = useState(null);
 
   const [formData, setFormData] = useState({
@@ -42,6 +46,7 @@ function BookService() {
 
   function handleChange(event) {
     const { name, value } = event.target;
+    setSubmitError("");
 
     setFormData((previousData) => ({
       ...previousData,
@@ -49,27 +54,51 @@ function BookService() {
     }));
   }
 
-  function handleGuestSubmit(event) {
+  async function handleGuestSubmit(event) {
     event.preventDefault();
+    setSubmitError("");
+    setSubmitting(true);
 
-    const now = new Date();
-    const dateStamp = now.toISOString().slice(0, 10).replace(/-/g, "");
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    try {
+      const response = await apiPost("/api/service-requests/guest", {
+        contact_name: formData.fullName,
+        contact_phone: formData.phone,
+        city: formData.city,
+        address: formData.address,
+        unit_category: formData.unitCategory,
+        ro_model_name: formData.roModelName,
+        service_type: formData.serviceType,
+        approx_install_year: formData.approxInstallYear || null,
+        issue_description: formData.issueDescription,
+        preferred_date: formData.preferredDate,
+        preferred_time: formData.preferredTime,
+      });
 
-    const matchedService = servicesList.find(
-      (item) => item.id === formData.serviceType
-    );
+      const saved = response.service_request;
+      const matchedService = servicesList.find(
+        (item) => item.id === saved.service_type
+      );
 
-    // Backend ticket creation & technician assignment will be connected in Phase 2.
-    setTicketConfirmation({
-      ticketRef: `EA-SR-${dateStamp}-${randomSuffix}`,
-      serviceLabel: matchedService
-        ? matchedService.title
-        : formData.serviceType,
-      ...formData,
-    });
+      setTicketConfirmation({
+        ticketRef: saved.ticket_ref,
+        serviceLabel: matchedService
+          ? matchedService.title
+          : saved.service_type,
+        roModelName: saved.ro_model_name,
+        unitCategory: saved.unit_category,
+        fullName: saved.contact_name,
+        phone: saved.contact_phone,
+        preferredDate: saved.preferred_date,
+        preferredTime: saved.preferred_time,
+        city: saved.city,
+      });
 
-    window.scrollTo(0, 0);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setSubmitError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -94,23 +123,22 @@ function BookService() {
             </Link>
           )}
 
-          {/* Confirmation Screen */}
           {ticketConfirmation ? (
             <section className="bs-success-card">
               <CheckCircle size={54} aria-hidden="true" />
 
-              <h1>Guest Service Request Received</h1>
+              <h1>Service Request Logged</h1>
 
               <p className="bs-success-lead">
-                Frontend validation passed. Once backend integration is active,
-                this service request will be routed directly to{" "}
-                {businessInfo.shortName}&apos;s service desk to confirm your
+                Your guest service ticket has been saved with{" "}
+                {businessInfo.shortName}&apos;s service desk. Please note your
+                ticket reference below — our team will call you to confirm the
                 technician visit.
               </p>
 
               <dl className="bs-confirmation-grid">
                 <div>
-                  <dt>Preview Ticket Ref</dt>
+                  <dt>Ticket Reference</dt>
                   <dd>{ticketConfirmation.ticketRef}</dd>
                 </div>
                 <div>
@@ -153,7 +181,6 @@ function BookService() {
               </div>
             </section>
           ) : viewMode === "gateway" ? (
-            /* Step 1: Customer vs. Guest Gateway */
             <>
               <div className="bs-heading">
                 <div className="bs-tag">
@@ -172,7 +199,6 @@ function BookService() {
               </div>
 
               <div className="bs-gateway-grid">
-                {/* Path 1: Existing Customer */}
                 <article className="bs-choice-card bs-choice-featured">
                   <div className="bs-choice-icon">
                     <ShieldCheck size={24} aria-hidden="true" />
@@ -214,7 +240,6 @@ function BookService() {
                   </div>
                 </article>
 
-                {/* Path 2: Guest Service Request */}
                 <article className="bs-choice-card">
                   <div className="bs-choice-icon">
                     <Wrench size={24} aria-hidden="true" />
@@ -252,7 +277,6 @@ function BookService() {
               </div>
             </>
           ) : (
-            /* Step 2: Guest Service Request Form */
             <>
               <div className="bs-heading">
                 <div className="bs-tag">
@@ -269,6 +293,12 @@ function BookService() {
               </div>
 
               <form className="bs-form" onSubmit={handleGuestSubmit}>
+                {submitError && (
+                  <div className="api-error-banner" role="alert">
+                    {submitError}
+                  </div>
+                )}
+
                 <div className="bs-section-title">
                   1. Contact &amp; Service Address
                 </div>
@@ -463,14 +493,22 @@ function BookService() {
                   and estimated service charges.
                 </p>
 
-                <button type="submit" className="bs-primary-btn bs-full-btn">
-                  Submit Guest Service Request
+                <button
+                  type="submit"
+                  className="bs-primary-btn bs-full-btn"
+                  disabled={submitting}
+                >
+                  {submitting
+                    ? "Submitting Service Request..."
+                    : "Submit Guest Service Request"}
                 </button>
               </form>
             </>
           )}
         </div>
       </main>
+
+      <Footer />
     </>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { businessInfo } from "../../data/businessInfo";
+import { apiPost } from "../../api/client";
 import "./Contact.css";
 
 const INITIAL_FORM_STATE = {
@@ -25,6 +26,8 @@ const INITIAL_FORM_STATE = {
 
 function Contact() {
   const [formData, setFormData] = useState(INITIAL_FORM_STATE);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
   const hasPhone = Boolean(businessInfo.phoneDisplay && businessInfo.phoneHref);
@@ -36,6 +39,7 @@ function Contact() {
 
   function handleChange(event) {
     const { name, value } = event.target;
+    setSubmitError("");
 
     setFormData((previousData) => ({
       ...previousData,
@@ -43,15 +47,31 @@ function Contact() {
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    setSubmitError("");
+    setSubmitting(true);
 
-    // Backend enquiry storage & notification will be connected in Phase 2.
-    setSubmitted(true);
+    try {
+      await apiPost("/api/contact", {
+        full_name: formData.fullName,
+        phone: formData.phone,
+        email: formData.email,
+        topic: formData.topic,
+        message: formData.message,
+      });
+
+      setSubmitted(true);
+    } catch (error) {
+      setSubmitError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function handleReset() {
     setFormData(INITIAL_FORM_STATE);
+    setSubmitError("");
     setSubmitted(false);
   }
 
@@ -77,7 +97,6 @@ function Contact() {
         </div>
 
         <div className="contact-layout">
-          {/* Left Column: Business Contact Channels */}
           <aside className="contact-info-panel">
             <h3>Direct Contact Details</h3>
             <p className="contact-info-intro">
@@ -86,7 +105,6 @@ function Contact() {
             </p>
 
             <div className="contact-items">
-              {/* Phone */}
               <div className="contact-item">
                 <div className="contact-item-icon">
                   <Phone size={19} aria-hidden="true" />
@@ -108,7 +126,6 @@ function Contact() {
                 </div>
               </div>
 
-              {/* WhatsApp */}
               <div className="contact-item">
                 <div className="contact-item-icon">
                   <MessageCircle size={19} aria-hidden="true" />
@@ -133,7 +150,6 @@ function Contact() {
                 </div>
               </div>
 
-              {/* Email (shown only when available) */}
               {businessInfo.email && (
                 <div className="contact-item">
                   <div className="contact-item-icon">
@@ -151,7 +167,6 @@ function Contact() {
                 </div>
               )}
 
-              {/* Business Address */}
               <div className="contact-item">
                 <div className="contact-item-icon">
                   <MapPin size={19} aria-hidden="true" />
@@ -180,7 +195,6 @@ function Contact() {
                 </div>
               </div>
 
-              {/* Business Hours (shown only when available) */}
               {businessInfo.businessHours && (
                 <div className="contact-item">
                   <div className="contact-item-icon">
@@ -219,17 +233,15 @@ function Contact() {
             </div>
           </aside>
 
-          {/* Right Column: Contact / Enquiry Form */}
           <div className="contact-form-panel">
             {submitted ? (
               <div className="contact-success">
                 <CheckCircle size={48} aria-hidden="true" />
-                <h3>Enquiry Form Validated</h3>
+                <h3>Message Received</h3>
                 <p>
-                  Your message passed frontend validation. Once backend
-                  integration is connected, enquiries submitted here will go
-                  directly to {businessInfo.shortName}&apos;s admin enquiry
-                  inbox for follow-up.
+                  Thank you for reaching out. Your enquiry has been saved to{" "}
+                  {businessInfo.shortName}&apos;s inbox and our team will get
+                  back to you shortly.
                 </p>
                 <button
                   type="button"
@@ -242,6 +254,12 @@ function Contact() {
             ) : (
               <form className="contact-form" onSubmit={handleSubmit}>
                 <h3>Send Us a Message</h3>
+
+                {submitError && (
+                  <div className="api-error-banner" role="alert">
+                    {submitError}
+                  </div>
+                )}
 
                 <div className="contact-form-row">
                   <div className="contact-group">
@@ -326,9 +344,13 @@ function Contact() {
                   />
                 </div>
 
-                <button type="submit" className="contact-submit-btn">
+                <button
+                  type="submit"
+                  className="contact-submit-btn"
+                  disabled={submitting}
+                >
                   <Send size={16} aria-hidden="true" />
-                  Send Enquiry
+                  {submitting ? "Sending Enquiry..." : "Send Enquiry"}
                 </button>
               </form>
             )}

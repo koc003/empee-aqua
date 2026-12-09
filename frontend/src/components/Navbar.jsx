@@ -1,13 +1,29 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Droplets, Menu, X, ArrowUpRight } from "lucide-react";
+import { useAuth } from "../context/useAuth";
 import "./Navbar.css";
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const navigate = useNavigate();
+  const { user, isAuthenticated, logout } = useAuth();
 
   const closeMenu = () => setMenuOpen(false);
+
+  const dashboardPath =
+    user?.role === "admin"
+      ? "/admin"
+      : user?.role === "technician"
+        ? "/technician"
+        : "/dashboard";
+
+  function handleSignOut() {
+    logout();
+    closeMenu();
+    navigate("/");
+  }
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -56,9 +72,25 @@ function Navbar() {
       </nav>
 
       <div className="nav-actions">
-        <Link to="/login" className="login-link">
-          Sign In
-        </Link>
+        {isAuthenticated ? (
+          <>
+            <Link to={dashboardPath} className="login-link">
+              Dashboard
+            </Link>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="login-link nav-logout-btn"
+            >
+              Sign Out
+            </button>
+          </>
+        ) : (
+          <Link to="/login" className="login-link">
+            Sign In
+          </Link>
+        )}
+
         <Link to="/book-service" className="service-btn">
           Get a Service <ArrowUpRight size={16} />
         </Link>
@@ -100,9 +132,30 @@ function Navbar() {
         <a href="/#contact" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
           Contact Us
         </a>
-        <Link to="/login" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
-          Sign In
-        </Link>
+
+        {isAuthenticated ? (
+          <>
+            <Link
+              to={dashboardPath}
+              onClick={closeMenu}
+              tabIndex={menuOpen ? 0 : -1}
+            >
+              Dashboard
+            </Link>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="mobile-logout-btn"
+              tabIndex={menuOpen ? 0 : -1}
+            >
+              Sign Out
+            </button>
+          </>
+        ) : (
+          <Link to="/login" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
+            Sign In
+          </Link>
+        )}
 
         <Link
           to="/book-service"

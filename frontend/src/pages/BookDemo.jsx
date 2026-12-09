@@ -1,20 +1,24 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { ArrowLeft, Droplets, CheckCircle } from "lucide-react";
 
 import { domesticProducts } from "../data/domesticProducts";
+import { apiPost } from "../api/client";
 import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
 import "./BookDemo.css";
 
 function BookDemo() {
   const [searchParams] = useSearchParams();
-
   const productId = searchParams.get("productId");
 
   const selectedProduct = domesticProducts.find(
     (product) => String(product.id) === productId
   );
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -27,10 +31,13 @@ function BookDemo() {
     message: "",
   });
 
-  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [demoRef, setDemoRef] = useState(null);
 
   function handleChange(event) {
     const { name, value } = event.target;
+    setSubmitError("");
 
     setFormData((previousData) => ({
       ...previousData,
@@ -38,12 +45,37 @@ function BookDemo() {
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    setSubmitError("");
+    setSubmitting(true);
 
-    // Backend integration will be added later.
-    // For now, this only demonstrates frontend validation and UI.
-    setSubmitted(true);
+    const chosenProduct = domesticProducts.find(
+      (product) => String(product.id) === formData.productId
+    );
+
+    try {
+      const response = await apiPost("/api/quotes", {
+        request_kind: "demo",
+        customer_type: "domestic",
+        product_id: formData.productId || null,
+        product_name: chosenProduct ? chosenProduct.name : null,
+        full_name: formData.name,
+        phone: formData.phone,
+        city: formData.city,
+        address: formData.address,
+        preferred_date: formData.preferredDate,
+        preferred_time: formData.preferredTime,
+        notes: formData.message,
+      });
+
+      setDemoRef(response.quote_request.reference_code);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setSubmitError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const today = new Date().toLocaleDateString("en-CA");
@@ -54,22 +86,21 @@ function BookDemo() {
 
       <main className="booking-page">
         <div className="booking-container">
-
           <Link to="/" className="booking-back">
             <ArrowLeft size={17} />
             Back to Home
           </Link>
 
-          {submitted ? (
+          {demoRef ? (
             <div className="booking-success">
               <CheckCircle size={55} />
 
-              <h1>Thank You!</h1>
+              <h1>Demo Request Received!</h1>
 
               <p>
-                Your demo request form has passed frontend
-                validation. Actual submission and confirmation
-                will be enabled after backend integration.
+                Your demo request has been recorded under reference{" "}
+                <strong>{demoRef}</strong>. Our team will contact you shortly to
+                confirm your water test and demonstration slot.
               </p>
 
               <Link to="/" className="booking-submit">
@@ -87,19 +118,20 @@ function BookDemo() {
                 <h1>Book Your RO Demo</h1>
 
                 <p>
-                  Interested in one of our water purifiers?
-                  Share your details and preferred schedule.
-                  Our team will contact you to confirm the visit.
+                  Interested in one of our water purifiers? Share your details
+                  and preferred schedule. Our team will contact you to confirm
+                  the visit.
                 </p>
               </div>
 
-              <form
-                className="booking-form"
-                onSubmit={handleSubmit}
-              >
-                <div className="form-section-title">
-                  Your Details
-                </div>
+              <form className="booking-form" onSubmit={handleSubmit}>
+                {submitError && (
+                  <div className="api-error-banner" role="alert">
+                    {submitError}
+                  </div>
+                )}
+
+                <div className="form-section-title">Your Details</div>
 
                 <div className="form-group">
                   <label htmlFor="name">Full Name *</label>
@@ -157,14 +189,10 @@ function BookDemo() {
 
                 <div className="form-divider" />
 
-                <div className="form-section-title">
-                  Demo Preferences
-                </div>
+                <div className="form-section-title">Demo Preferences</div>
 
                 <div className="form-group">
-                  <label htmlFor="productId">
-                    Interested Product *
-                  </label>
+                  <label htmlFor="productId">Interested Product *</label>
 
                   <select
                     id="productId"
@@ -176,10 +204,7 @@ function BookDemo() {
                     <option value="">Select a product</option>
 
                     {domesticProducts.map((product) => (
-                      <option
-                        key={product.id}
-                        value={String(product.id)}
-                      >
+                      <option key={product.id} value={String(product.id)}>
                         {product.name}
                       </option>
                     ))}
@@ -188,9 +213,7 @@ function BookDemo() {
 
                 <div className="form-row">
                   <div className="form-group">
-                    <label htmlFor="preferredDate">
-                      Preferred Date *
-                    </label>
+                    <label htmlFor="preferredDate">Preferred Date *</label>
 
                     <input
                       id="preferredDate"
@@ -204,9 +227,7 @@ function BookDemo() {
                   </div>
 
                   <div className="form-group">
-                    <label htmlFor="preferredTime">
-                      Preferred Time *
-                    </label>
+                    <label htmlFor="preferredTime">Preferred Time *</label>
 
                     <select
                       id="preferredTime"
@@ -216,23 +237,15 @@ function BookDemo() {
                       required
                     >
                       <option value="">Select time</option>
-                      <option value="09:00-12:00">
-                        9 AM – 12 PM
-                      </option>
-                      <option value="12:00-15:00">
-                        12 PM – 3 PM
-                      </option>
-                      <option value="15:00-18:00">
-                        3 PM – 6 PM
-                      </option>
+                      <option value="09:00-12:00">9 AM – 12 PM</option>
+                      <option value="12:00-15:00">12 PM – 3 PM</option>
+                      <option value="15:00-18:00">3 PM – 6 PM</option>
                     </select>
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="message">
-                    Additional Message (Optional)
-                  </label>
+                  <label htmlFor="message">Additional Message (Optional)</label>
 
                   <textarea
                     id="message"
@@ -245,22 +258,25 @@ function BookDemo() {
                 </div>
 
                 <p className="booking-notice">
-                  Your preferred date and time are requests,
-                  not confirmed appointments. Our team will
-                  contact you to finalize the schedule.
+                  Your preferred date and time are requests, not confirmed
+                  appointments. Our team will contact you to finalize the
+                  schedule.
                 </p>
 
                 <button
                   type="submit"
                   className="booking-submit"
+                  disabled={submitting}
                 >
-                  Submit Demo Request
+                  {submitting ? "Submitting Request..." : "Submit Demo Request"}
                 </button>
               </form>
             </>
           )}
         </div>
       </main>
+
+      <Footer />
     </>
   );
 }
