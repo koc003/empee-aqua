@@ -1,16 +1,22 @@
 import {
   ArrowUpRight,
   Droplets,
+  Factory,
   Sparkles,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import "./ProductCard.css";
 
 function ProductCard({ product }) {
+  const isCommercial = product.category === "commercial";
   const hasPrice = typeof product.price === "number";
   const productDetailsPath = `/products/${product.slug || product.id}`;
-  const typeLabel =
-    product.type === "own"
+
+  const typeLabel = isCommercial
+    ? product.type === "custom"
+      ? "CUSTOM LPH"
+      : "COMMERCIAL"
+    : product.type === "own"
       ? "EMPEE AQUA"
       : product.type === "branded"
         ? "BRANDED PRODUCT"
@@ -30,8 +36,12 @@ function ProductCard({ product }) {
           <img src={product.image} alt={product.name} />
         ) : (
           <div className="product-placeholder">
-            <Droplets size={65} strokeWidth={1.2} aria-hidden="true" />
-            <span>PRODUCT IMAGE</span>
+            {isCommercial ? (
+              <Factory size={62} strokeWidth={1.2} aria-hidden="true" />
+            ) : (
+              <Droplets size={65} strokeWidth={1.2} aria-hidden="true" />
+            )}
+            <span>{isCommercial ? "PLANT IMAGE" : "PRODUCT IMAGE"}</span>
           </div>
         )}
 
@@ -75,12 +85,18 @@ function ProductCard({ product }) {
             ) : (
               <>
                 <span>Pricing</span>
-                <strong>Enquire for price</strong>
+                <strong>
+                  {isCommercial ? "Custom quotation" : "Enquire for price"}
+                </strong>
               </>
             )}
           </div>
 
-          <div className="product-actions">
+          <div
+            className={`product-actions ${
+              isCommercial ? "product-actions-commercial" : ""
+            }`}
+          >
             <Link
               to={productDetailsPath}
               className="product-details-btn"
@@ -89,14 +105,25 @@ function ProductCard({ product }) {
               View Details
             </Link>
 
-            <Link
-              to={`/book-now?productId=${product.id}`}
-              className="product-demo-btn"
-              aria-label={`Book ${product.name} now`}
-            >
-              Book Now
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
+            {isCommercial ? (
+              <Link
+                to={`/request-quote?type=commercial&productId=${product.id}`}
+                className="product-demo-btn"
+                aria-label={`Request a quote for ${product.name}`}
+              >
+                Request a Quote
+                <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
+            ) : (
+              <Link
+                to={`/book-now?productId=${product.id}`}
+                className="product-demo-btn"
+                aria-label={`Book ${product.name} now`}
+              >
+                Book Now
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Droplets,
@@ -45,10 +45,19 @@ function DomesticProducts() {
           <span>Need help choosing the right RO?</span>
         </div>
 
-        <a href="/#contact">
-          Talk to our team
-          <ArrowRight size={17} />
-        </a>
+        <div className="catalogue-footer-actions">
+          <a href="/#contact" className="catalogue-contact-link">
+            Talk to our team
+          </a>
+
+          <Link
+            to="/products?category=domestic"
+            className="catalogue-all-btn"
+          >
+            View All Domestic Models
+            <ArrowRight size={16} />
+          </Link>
+        </div>
       </div>
     </section>
   );

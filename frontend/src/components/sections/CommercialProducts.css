@@ -459,8 +459,38 @@
   background: #0b88e3;
 }
 
+.commercial-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.commercial-banner-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 20px;
+  border-radius: 9px;
+  border: 1px solid #486581;
+  background: transparent;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.commercial-banner-secondary-btn:hover {
+  background: #243b53;
+  border-color: #829ab1;
+}
+
 .commercial-pdf-btn:focus-visible,
-.commercial-banner-btn:focus-visible {
+.commercial-banner-btn:focus-visible,
+.commercial-banner-secondary-btn:focus-visible {
   outline: 2px solid #0877c9;
   outline-offset: 2px;
 }
@@ -504,7 +534,9 @@
     padding: 24px 20px;
   }
 
+  .commercial-banner-actions, 
   .commercial-banner-btn,
+  .commercial-banner-secondary-btn,
   .commercial-pdf-btn {
     width: 100%;
   }

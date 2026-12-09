@@ -14,9 +14,11 @@ import "./Footer.css";
 
 function Footer() {
   const currentYear = new Date().getFullYear();
+
   function handleHomeClick() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
   const hasPhone = Boolean(businessInfo.phoneDisplay && businessInfo.phoneHref);
   const whatsappUrl = businessInfo.whatsappNumber
     ? `https://wa.me/${businessInfo.whatsappNumber}?text=${encodeURIComponent(
@@ -72,6 +74,9 @@ function Footer() {
                 <Link to="/" onClick={handleHomeClick}>
                   Home
                 </Link>
+              </li>
+              <li>
+                <Link to="/products">Products</Link>
               </li>
               <li>
                 <a href="/#domestic">Domestic RO</a>

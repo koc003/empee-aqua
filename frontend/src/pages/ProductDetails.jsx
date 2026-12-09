@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Calendar,
   Droplets,
+  Factory,
   FileText,
   Info,
   Layers,
@@ -17,9 +18,12 @@ import {
 } from "lucide-react";
 
 import { domesticProducts } from "../data/domesticProducts";
+import { commercialProducts } from "../data/commercialProducts";
 import { businessInfo } from "../data/businessInfo";
 import Navbar from "../components/Navbar";
 import "./ProductDetails.css";
+
+const ALL_PRODUCTS = [...domesticProducts, ...commercialProducts];
 
 function ProductDetails() {
   const { slug } = useParams();
@@ -28,7 +32,7 @@ function ProductDetails() {
     window.scrollTo(0, 0);
   }, [slug]);
 
-  const product = domesticProducts.find(
+  const product = ALL_PRODUCTS.find(
     (item) => item.slug === slug || String(item.id) === slug
   );
 
@@ -48,8 +52,8 @@ function ProductDetails() {
               <AlertCircle size={48} aria-hidden="true" />
               <h1>Product Not Found</h1>
               <p>
-                We could not find the water purifier you were looking for.
-                It may have been moved or renamed.
+                We could not find the water purification system you were looking
+                for. It may have been moved or renamed.
               </p>
               <Link to="/" className="details-primary-btn">
                 Return to Home
@@ -64,12 +68,19 @@ function ProductDetails() {
   const isDomestic = product.category === "domestic";
   const hasPrice = typeof product.price === "number";
 
-  const typeLabel =
-    product.type === "own"
+  const typeLabel = !isDomestic
+    ? product.type === "custom"
+      ? "CUSTOM LPH"
+      : "COMMERCIAL"
+    : product.type === "own"
       ? "EMPEE AQUA"
       : product.type === "branded"
         ? "BRANDED PRODUCT"
         : null;
+
+  const quotePath = isDomestic
+    ? `/request-quote?productId=${product.id}`
+    : `/request-quote?type=commercial&productId=${product.id}`;
 
   const hasPhone = Boolean(businessInfo.phoneDisplay && businessInfo.phoneHref);
   const whatsappUrl = businessInfo.whatsappNumber
@@ -122,12 +133,20 @@ function ProductDetails() {
                 <img src={product.image} alt={product.name} />
               ) : (
                 <div className="details-image-placeholder">
-                  <Droplets
-                    size={76}
-                    strokeWidth={1.2}
-                    aria-hidden="true"
-                  />
-                  <span>PRODUCT IMAGE</span>
+                  {isDomestic ? (
+                    <Droplets
+                      size={76}
+                      strokeWidth={1.2}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Factory
+                      size={72}
+                      strokeWidth={1.2}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{isDomestic ? "PRODUCT IMAGE" : "PLANT IMAGE"}</span>
                 </div>
               )}
 
@@ -170,7 +189,11 @@ function ProductDetails() {
                 ) : (
                   <>
                     <span>Pricing</span>
-                    <strong>Enquire for price</strong>
+                    <strong>
+                      {isDomestic
+                        ? "Enquire for price"
+                        : "Custom quotation based on site & LPH"}
+                    </strong>
                   </>
                 )}
               </div>
@@ -197,7 +220,7 @@ function ProductDetails() {
                 )}
 
                 <Link
-                  to={`/request-quote?productId=${product.id}`}
+                  to={quotePath}
                   className={
                     isDomestic
                       ? "details-secondary-btn"
@@ -261,9 +284,9 @@ function ProductDetails() {
               )}
 
               <p className="details-demo-note">
-                Demo and quote requests are not automatically confirmed.
-                Our team will contact you to verify your water source and
-                finalize details.
+                {isDomestic
+                  ? "Demo and quote requests are not automatically confirmed. Our team will contact you to verify your water source and finalize details."
+                  : "Commercial quotations are prepared after reviewing your raw water TDS, daily output capacity (LPH), and site space requirements."}
               </p>
             </div>
           </section>
@@ -399,13 +422,15 @@ function ProductDetails() {
             <section className="details-pending-card">
               <Info size={24} aria-hidden="true" />
               <div>
-                <h2>Detailed Specifications Being Updated</h2>
+                <h2>
+                  {isDomestic
+                    ? "Detailed Specifications Being Updated"
+                    : "Detailed Technical PDF & Specifications Being Updated"}
+                </h2>
                 <p>
-                  Full filter stages, supported input TDS range, warranty
-                  terms, and recent installation photos for this model will
-                  be published once verified. In the meantime, book a demo
-                  or request a quote and our team will guide you based on
-                  your local water quality.
+                  {isDomestic
+                    ? "Full filter stages, supported input TDS range, warranty terms, and recent installation photos for this model will be published once verified. In the meantime, book a demo or request a quote and our team will guide you based on your local water quality."
+                    : "The complete 3–4 page PDF technical specification sheet (covering LPH flow ratings, membrane array, pump specs, and raw-water TDS limits) will be attached here once verified. Meanwhile, use Request a Quote to share your site details."}
                 </p>
               </div>
             </section>

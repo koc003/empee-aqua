@@ -220,7 +220,7 @@ function CommercialProducts() {
           })}
         </div>
 
-        {/* Single Unified Request a Quote CTA at the Bottom */}
+        {/* Single Unified CTA Banner at the Bottom */}
         <div className="commercial-banner">
           <div>
             <h3>Need a Customized LPH Plant or Commercial Quotation?</h3>
@@ -231,13 +231,22 @@ function CommercialProducts() {
             </p>
           </div>
 
-          <Link
-            to="/request-quote?type=commercial"
-            className="commercial-banner-btn"
-          >
-            Request a Quote
-            <ArrowUpRight size={17} aria-hidden="true" />
-          </Link>
+          <div className="commercial-banner-actions">
+            <Link
+              to="/products?category=commercial"
+              className="commercial-banner-secondary-btn"
+            >
+              View Commercial Catalogue
+            </Link>
+
+            <Link
+              to="/request-quote?type=commercial"
+              className="commercial-banner-btn"
+            >
+              Request a Quote
+              <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </div>
     </section>

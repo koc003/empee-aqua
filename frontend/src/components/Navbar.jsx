@@ -47,6 +47,7 @@ function Navbar() {
 
       <nav className="nav-links">
         <Link to="/">Home</Link>
+        <Link to="/products">Products</Link>
         <a href="/#domestic">Domestic RO</a>
         <a href="/#commercial">Commercial RO</a>
         <a href="/#services">Services</a>
@@ -80,6 +81,9 @@ function Navbar() {
       >
         <Link to="/" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
           Home
+        </Link>
+        <Link to="/products" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
+          Products
         </Link>
         <a href="/#domestic" onClick={closeMenu} tabIndex={menuOpen ? 0 : -1}>
           Domestic RO
