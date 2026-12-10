@@ -1,0 +1,399 @@
+.td-page {
+  min-height: calc(100vh - 82px);
+  padding: 36px 5% 80px;
+  background: #f5f9fc;
+}
+
+.td-container {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.td-hero {
+  padding: 24px 26px;
+  background: #ffffff;
+  border: 1px solid #e5edf4;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.td-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  color: #0877c9;
+}
+
+.td-hero h1 {
+  margin-top: 8px;
+  font-size: clamp(22px, 3.2vw, 28px);
+  color: #102a43;
+}
+
+.td-hero p {
+  margin-top: 5px;
+  font-size: 13.5px;
+  color: #526779;
+}
+
+.td-success-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.td-state-card,
+.td-empty-card {
+  padding: 34px 22px;
+  background: #ffffff;
+  border: 1px solid #e5edf4;
+  border-radius: 14px;
+  text-align: center;
+  color: #526779;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.td-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.td-stat-card {
+  padding: 16px 18px;
+  background: #ffffff;
+  border: 1px solid #e5edf4;
+  border-radius: 13px;
+}
+
+.td-stat-card span {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #627d98;
+}
+
+.td-stat-card strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 24px;
+  color: #102a43;
+}
+
+.td-stat-money strong {
+  color: #065f46;
+}
+
+.td-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.td-tab {
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid #d7e5f0;
+  background: #ffffff;
+  color: #486581;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.td-tab.active {
+  background: #0877c9;
+  border-color: #0877c9;
+  color: #ffffff;
+}
+
+.td-jobs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.td-job-card {
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid #dce8f2;
+  border-radius: 15px;
+}
+
+.td-job-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.td-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.td-ref {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0877c9;
+}
+
+.td-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.td-cat-domestic {
+  background: #e8f4ff;
+  color: #0877c9;
+}
+
+.td-cat-commercial {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.td-job-top h3 {
+  margin-top: 6px;
+  font-size: 17px;
+  color: #102a43;
+}
+
+.td-status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.td-status-assigned {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.td-status-in_progress {
+  background: #e8f4ff;
+  color: #0877c9;
+}
+
+.td-status-completed {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.td-issue {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #334e68;
+}
+
+.td-contact-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f5f9fc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: #102a43;
+}
+
+.td-cust-no {
+  font-size: 12.5px;
+  color: #627d98;
+}
+
+.td-call-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  background: #0877c9;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.td-meta {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #526779;
+}
+
+.td-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.td-completed-summary {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  font-size: 13px;
+  color: #065f46;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.td-work-form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e6eff6;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.td-start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 9px;
+  background: #102a43;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.td-form-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+}
+
+.td-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.td-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #486581;
+}
+
+.td-field input,
+.td-field textarea,
+.td-payment-row select {
+  padding: 10px 12px;
+  border: 1px solid #d5e2ec;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13.5px;
+  color: #102a43;
+  background: #ffffff;
+}
+
+.td-payment-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.td-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #102a43;
+  cursor: pointer;
+}
+
+.td-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.td-secondary-btn,
+.td-complete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.td-secondary-btn {
+  border: 1px solid #d7e5f0;
+  background: #ffffff;
+  color: #102a43;
+}
+
+.td-complete-btn {
+  flex: 1;
+  border: 1px solid #065f46;
+  background: #065f46;
+  color: #ffffff;
+}
+
+.td-complete-btn:hover {
+  background: #044e3a;
+}
+
+@media (max-width: 650px) {
+  .td-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .td-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .td-actions {
+    flex-direction: column;
+  }
+}

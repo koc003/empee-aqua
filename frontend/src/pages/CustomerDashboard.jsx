@@ -1,29 +1,53 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
+import {
+  ArrowLeft,
   ArrowUpRight,
+  Bell,
   Calendar,
   CheckCircle,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Droplets,
   Factory,
+  FileText,
   History,
+  Home,
+  Info,
   MapPin,
   Package,
   Phone,
   Plus,
   RefreshCw,
   ShieldCheck,
+  User,
+  Users,
   Wrench,
 } from "lucide-react";
 
-import { apiGet, apiPost } from "../api/client";
+import { apiGet, apiPatch, apiPost } from "../api/client";
 import { servicesList } from "../data/servicesData";
-import Navbar from "../components/Navbar";
+import PortalNavbar from "../components/PortalNavbar";
 import Footer from "../components/Footer";
 import "./CustomerDashboard.css";
 
 const UPGRADE_STORAGE_KEY = "empee_upgrade_context";
+
+const SECTION_ROUTES = {
+  overview: "/dashboard",
+  profile: "/dashboard/profile",
+  units: "/dashboard/units",
+  services: "/dashboard/services",
+  bookings: "/dashboard/bookings",
+  quotes: "/dashboard/quotes",
+};
 
 const TICKET_STATUS_LABELS = {
   pending: "Pending Confirmation",
@@ -56,19 +80,342 @@ function getServiceLabel(serviceId) {
   return found ? found.title : serviceId;
 }
 
+function isUnitAmcActive(unit) {
+  if (unit.category !== "domestic" || unit.amc_status !== "active") {
+    return false;
+  }
+  if (!unit.amc_expiry) return true;
+  const todayIso = new Date().toLocaleDateString("en-CA");
+  return unit.amc_expiry >= todayIso;
+}
+
+function getDueBadge(daysUntil) {
+  if (daysUntil === null || daysUntil === undefined) {
+    return { label: "Schedule Pending", tone: "neutral" };
+  }
+  if (daysUntil < 0) {
+    return {
+      label: `Overdue by ${Math.abs(daysUntil)} day${
+        Math.abs(daysUntil) === 1 ? "" : "s"
+      }`,
+      tone: "overdue",
+    };
+  }
+  if (daysUntil === 0) {
+    return { label: "Due Today", tone: "soon" };
+  }
+  if (daysUntil <= 21) {
+    return { label: `Due in ${daysUntil} days`, tone: "soon" };
+  }
+  return { label: `Due in ${daysUntil} days`, tone: "ok" };
+}
+
+function UnitCard({
+  unit,
+  defaultExpanded = false,
+  onRequestService,
+  onUpgrade,
+  onSavePreferences,
+}) {
+  const isCommercial = unit.category === "commercial";
+  const hasActiveAmc = isUnitAmcActive(unit);
+
+  const [showSpares, setShowSpares] = useState(defaultExpanded);
+  const [members, setMembers] = useState(
+    unit.household_members ? String(unit.household_members) : ""
+  );
+  const [preFilterType, setPreFilterType] = useState(
+    unit.pre_filter_type || "normal_spun"
+  );
+  const [savingPrefs, setSavingPrefs] = useState(false);
+
+  const hasPrefChanges =
+    String(unit.household_members || "") !== members ||
+    (unit.pre_filter_type || "normal_spun") !== preFilterType;
+
+  async function handlePrefsSubmit(event) {
+    event.preventDefault();
+    setSavingPrefs(true);
+    try {
+      await onSavePreferences(unit.id, {
+        household_members: members === "" ? null : Number(members),
+        pre_filter_type: preFilterType,
+      });
+    } finally {
+      setSavingPrefs(false);
+    }
+  }
+
+  return (
+    <article className="cd-unit-card">
+      <div className="cd-unit-top">
+        <span
+          className={`cd-cat-tag ${
+            isCommercial ? "cd-cat-commercial" : "cd-cat-domestic"
+          }`}
+        >
+          {isCommercial ? (
+            <Factory size={13} aria-hidden="true" />
+          ) : (
+            <Droplets size={13} aria-hidden="true" />
+          )}
+          {isCommercial ? "Commercial RO" : "Domestic RO"}
+        </span>
+
+        <span className="cd-pill cd-pill-active">Active</span>
+      </div>
+
+      <h3>{unit.model_name}</h3>
+      <p className="cd-unit-brand">
+        {unit.brand}
+        {unit.serial_number ? ` • Serial: ${unit.serial_number}` : ""}
+      </p>
+
+      {unit.installation_address && (
+        <p className="cd-unit-location">
+          <MapPin size={13} aria-hidden="true" />
+          {unit.installation_address}
+        </p>
+      )}
+
+      <dl className="cd-unit-details">
+        <div>
+          <dt>Installed</dt>
+          <dd>{formatDate(unit.install_date)}</dd>
+        </div>
+
+        {!isCommercial ? (
+          <>
+            <div>
+              <dt>AMC Status</dt>
+              <dd className="cd-capitalize">
+                {unit.amc_status}
+                {unit.amc_expiry ? ` (till ${formatDate(unit.amc_expiry)})` : ""}
+              </dd>
+            </div>
+            <div>
+              <dt>Next Service</dt>
+              <dd>{formatDate(unit.next_service_due)}</dd>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <dt>AMC Policy</dt>
+              <dd>Not applicable</dd>
+            </div>
+            <div>
+              <dt>Warranty</dt>
+              <dd>Per spare (Manufacturer)</dd>
+            </div>
+          </>
+        )}
+      </dl>
+
+      {/* Domestic Household Members & External Pre-Filter Preferences */}
+      {!isCommercial && (
+        <form className="cd-prefilter-box" onSubmit={handlePrefsSubmit}>
+          <div className="cd-prefilter-head">
+            <span>
+              <Users size={13} aria-hidden="true" />
+              External Pre-Filter Schedule
+            </span>
+            <small>
+              Every {unit.pre_filter_interval_months || 4} mo • ₹
+              {unit.pre_filter_cost || 150} cartridge
+            </small>
+          </div>
+
+          <div className="cd-prefilter-controls">
+            <label className="cd-mini-field">
+              <span>Household Members</span>
+              <input
+                type="number"
+                min="1"
+                max="25"
+                placeholder="e.g., 4"
+                value={members}
+                onChange={(e) => setMembers(e.target.value)}
+              />
+            </label>
+
+            <label className="cd-mini-field">
+              <span>Outer Pre-Filter Type</span>
+              <select
+                value={preFilterType}
+                onChange={(e) => setPreFilterType(e.target.value)}
+              >
+                <option value="normal_spun">Normal Spun (₹150)</option>
+                <option value="yarn_special">
+                  Aquaguard / Yarn Spun (₹450 • 1 yr)
+                </option>
+              </select>
+            </label>
+
+            {hasPrefChanges && (
+              <button
+                type="submit"
+                className="cd-mini-save-btn"
+                disabled={savingPrefs}
+              >
+                {savingPrefs ? "Saving..." : "Update"}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+
+      {unit.replaced_unit_id && (
+        <div className="cd-exchange-tag">
+          <RefreshCw size={13} aria-hidden="true" />
+          Upgraded via old RO exchange
+        </div>
+      )}
+
+      {/* Collapsible Spares, Warranty & AMC Coverage Table */}
+      {unit.components?.length > 0 && (
+        <div className="cd-spares-section">
+          <button
+            type="button"
+            className="cd-spares-toggle"
+            onClick={() => setShowSpares((prev) => !prev)}
+          >
+            <span>
+              Spares, Warranty &amp; AMC Details ({unit.components.length})
+            </span>
+            {showSpares ? (
+              <ChevronUp size={15} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={15} aria-hidden="true" />
+            )}
+          </button>
+
+          {showSpares && (
+            <>
+              <div className="cd-table-wrap">
+                <table className="cd-spares-table">
+                  <thead>
+                    <tr>
+                      <th>Part / Filter</th>
+                      <th>Installed</th>
+                      <th>Warranty / AMC Coverage</th>
+                      <th>Next Due</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {unit.components.map((comp) => (
+                      <tr key={comp.id}>
+                        <td>
+                          <strong>{comp.component_name}</strong>
+                          {isCommercial && comp.manufacturer && (
+                            <span className="cd-table-sub">
+                              {comp.manufacturer}
+                            </span>
+                          )}
+                        </td>
+                        <td>{formatDate(comp.installed_date)}</td>
+                        <td>
+                          <div className="cd-coverage-stack">
+                            {comp.warranty_months > 0 ? (
+                              <span
+                                className={`cd-w-pill cd-w-${comp.warranty_state}`}
+                              >
+                                {comp.warranty_months}m warranty • till{" "}
+                                {formatDate(comp.warranty_end)}
+                              </span>
+                            ) : !hasActiveAmc ? (
+                              <span className="cd-w-pill cd-w-none">
+                                No warranty / No AMC
+                              </span>
+                            ) : null}
+
+                            {hasActiveAmc && (
+                              <span className="cd-w-pill cd-w-amc">
+                                Free under AMC
+                                {unit.amc_expiry
+                                  ? ` • till ${formatDate(unit.amc_expiry)}`
+                                  : ""}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td>{formatDate(comp.next_due_date)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {!isCommercial && (
+                <div className="cd-amc-policy-note">
+                  <Info size={15} aria-hidden="true" />
+                  {hasActiveAmc ? (
+                    <p>
+                      <strong>1-Year New-Unit AMC Coverage:</strong> Every spare
+                      (including filters &amp; RO membrane) is replaced free of
+                      charge during your AMC period
+                      {unit.amc_expiry
+                        ? ` (valid till ${formatDate(unit.amc_expiry)})`
+                        : ""}
+                      , provided both your{" "}
+                      <strong>overhead water tank</strong> and{" "}
+                      <strong>ground water sump</strong> are clean and free of
+                      algae (light dust is fine). After AMC expires or on older
+                      units, filter replacements carry no AMC or warranty.
+                    </p>
+                  ) : (
+                    <p>
+                      <strong>Out-of-AMC / Older Unit Policy:</strong> Free
+                      AMC replacement applies only to new units during their
+                      1-year AMC period. Even when filters are replaced on an
+                      older unit, there is no AMC or warranty on filters.
+                    </p>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="cd-unit-actions">
+        <button
+          type="button"
+          className="cd-unit-action-btn"
+          onClick={() => onRequestService(unit.id)}
+        >
+          <Wrench size={14} aria-hidden="true" />
+          Request Service
+        </button>
+
+        <button
+          type="button"
+          className="cd-unit-upgrade-btn"
+          onClick={() => onUpgrade(unit)}
+        >
+          <RefreshCw size={14} aria-hidden="true" />
+          Upgrade Model
+        </button>
+      </div>
+    </article>
+  );
+}
+
 function CustomerDashboard() {
+  const { section } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const serviceFormRef = useRef(null);
 
+  const isInvalidSection = Boolean(section && !SECTION_ROUTES[section]);
+  const activeSection = section && SECTION_ROUTES[section] ? section : "overview";
+
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [unitFilter, setUnitFilter] = useState("all"); // "all" | "domestic" | "commercial"
+  const [unitFilter, setUnitFilter] = useState("all");
 
-  const [showServiceForm, setShowServiceForm] = useState(
-    location.pathname === "/dashboard/services"
-  );
+  const [showServiceForm, setShowServiceForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successBanner, setSuccessBanner] = useState("");
@@ -83,6 +430,19 @@ function CustomerDashboard() {
     preferredTime: "",
   });
 
+  const [profileForm, setProfileForm] = useState({
+    address: "",
+    city: "",
+    alternate_phone: "",
+    email: "",
+  });
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Scroll to top cleanly whenever navigating forward/back between dashboard routes
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeSection]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -91,6 +451,15 @@ function CustomerDashboard() {
         const data = await apiGet("/api/customer/dashboard");
         if (cancelled) return;
         setDashboardData(data);
+
+        if (data.customer) {
+          setProfileForm({
+            address: data.customer.address || "",
+            city: data.customer.city || "",
+            alternate_phone: data.customer.alternate_phone || "",
+            email: data.customer.email || "",
+          });
+        }
 
         const firstActiveUnit = data.units?.find((u) => u.status === "active");
         if (firstActiveUnit) {
@@ -115,7 +484,27 @@ function CustomerDashboard() {
     };
   }, []);
 
+  if (isInvalidSection) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   const today = new Date().toLocaleDateString("en-CA");
+
+  function goToSection(sectionId) {
+    const targetPath = SECTION_ROUTES[sectionId] || "/dashboard";
+    setShowServiceForm(false);
+    if (location.pathname !== targetPath) {
+      navigate(targetPath);
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function flashSuccess(message) {
+    setFormError("");
+    setSuccessBanner(message);
+    setTimeout(() => setSuccessBanner(""), 4500);
+  }
 
   function startUpgradeFlow(unit = null) {
     const context = unit
@@ -141,7 +530,6 @@ function CustomerDashboard() {
 
   function openServiceFormForUnit(unitId = "") {
     setFormError("");
-    setSuccessBanner("");
     setShowServiceForm(true);
     if (unitId) {
       setServiceForm((prev) => ({ ...prev, unitId: String(unitId) }));
@@ -160,10 +548,36 @@ function CustomerDashboard() {
     }));
   }
 
+  async function handleSaveUnitPreferences(unitId, payload) {
+    setFormError("");
+    try {
+      const response = await apiPatch(
+        `/api/customer/units/${unitId}/preferences`,
+        payload
+      );
+      const updatedUnit = response.unit;
+
+      setDashboardData((prev) =>
+        prev
+          ? {
+              ...prev,
+              units: prev.units.map((u) => (u.id === unitId ? updatedUnit : u)),
+            }
+          : prev
+      );
+      flashSuccess(
+        `Updated pre-filter schedule for ${updatedUnit.model_name}. Next service due: ${formatDate(
+          updatedUnit.next_service_due
+        )}.`
+      );
+    } catch (error) {
+      setFormError(error.message);
+    }
+  }
+
   async function handleRaiseService(event) {
     event.preventDefault();
     setFormError("");
-    setSuccessBanner("");
     setSubmitting(true);
 
     try {
@@ -200,8 +614,8 @@ function CustomerDashboard() {
         preferredTime: "",
       }));
       setShowServiceForm(false);
-      setSuccessBanner(
-        `Service request ${createdTicket.ticket_ref} logged successfully. Our team will contact you to confirm the visit.`
+      flashSuccess(
+        `Service request ${createdTicket.ticket_ref} logged. Our team will contact you to confirm the visit.`
       );
     } catch (error) {
       setFormError(error.message);
@@ -210,12 +624,33 @@ function CustomerDashboard() {
     }
   }
 
+  async function handleSaveProfile(event) {
+    event.preventDefault();
+    setFormError("");
+    setSavingProfile(true);
+    try {
+      const res = await apiPatch("/api/customer/profile", profileForm);
+      setDashboardData((prev) =>
+        prev ? { ...prev, customer: res.customer } : prev
+      );
+      flashSuccess("Profile details updated successfully.");
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
   const customer = dashboardData?.customer;
   const units = dashboardData?.units || [];
   const tickets = dashboardData?.service_requests || [];
   const bookings = dashboardData?.bookings || [];
+  const quoteRequests = dashboardData?.quote_requests || [];
 
   const allActiveUnits = units.filter((u) => u.status === "active");
+  const activeDomesticUnits = allActiveUnits.filter(
+    (u) => u.category === "domestic"
+  );
   const domesticCount = units.filter((u) => u.category === "domestic").length;
   const commercialCount = units.filter(
     (u) => u.category === "commercial"
@@ -224,14 +659,15 @@ function CustomerDashboard() {
   const filteredUnits = units.filter((u) =>
     unitFilter === "all" ? true : u.category === unitFilter
   );
-  const activeUnits = filteredUnits.filter((u) => u.status === "active");
-  const historyUnits = filteredUnits.filter((u) => u.status !== "active");
+  const activeFilteredUnits = filteredUnits.filter(
+    (u) => u.status === "active"
+  );
+  const historyFilteredUnits = filteredUnits.filter(
+    (u) => u.status !== "active"
+  );
 
   const openTicketsCount = tickets.filter(
     (t) => !["completed", "cancelled"].includes(t.status)
-  ).length;
-  const activeAmcCount = allActiveUnits.filter(
-    (u) => u.amc_status === "active"
   ).length;
 
   function findReplacementModelName(oldUnitId) {
@@ -239,9 +675,194 @@ function CustomerDashboard() {
     return replacement ? replacement.model_name : null;
   }
 
+  const portalNavItems = [
+    { id: "overview", label: "Dashboard Home", icon: Home },
+    { id: "profile", label: "My Profile", icon: User },
+    {
+      id: "units",
+      label: "My Units & Warranties",
+      icon: Droplets,
+      badge: allActiveUnits.length,
+    },
+    {
+      id: "services",
+      label: "Service History",
+      icon: Wrench,
+      badge: openTicketsCount,
+    },
+    {
+      id: "bookings",
+      label: "Booking History",
+      icon: Package,
+      badge: bookings.length,
+    },
+    {
+      id: "quotes",
+      label: "Quotes & POs",
+      icon: FileText,
+      badge: quoteRequests.length,
+    },
+  ];
+
+  function renderServiceFormBlock() {
+    if (!showServiceForm) return null;
+
+    return (
+      <section className="cd-section-card" ref={serviceFormRef}>
+        <div className="cd-section-header">
+          <div>
+            <h2>Raise a Service Request</h2>
+            <p>
+              Minimum visit charge is ₹300 for local Hosur (varies by location),
+              excluding replaced spares or filters.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="cd-text-btn"
+            onClick={() => setShowServiceForm(false)}
+          >
+            Cancel
+          </button>
+        </div>
+
+        <form className="cd-form" onSubmit={handleRaiseService}>
+          <div className="cd-form-row">
+            <div className="cd-form-group">
+              <label htmlFor="cd-unitId">Select RO Unit *</label>
+              <select
+                id="cd-unitId"
+                name="unitId"
+                value={serviceForm.unitId}
+                onChange={handleFormChange}
+                required
+              >
+                <option value="">Choose a unit</option>
+                {allActiveUnits.map((unit) => (
+                  <option key={unit.id} value={String(unit.id)}>
+                    {unit.model_name} ({unit.brand} •{" "}
+                    {unit.category === "commercial" ? "Commercial" : "Domestic"}
+                    )
+                  </option>
+                ))}
+                <option value="other">Other / Unlisted RO Unit</option>
+              </select>
+            </div>
+
+            <div className="cd-form-group">
+              <label htmlFor="cd-serviceType">Service Required *</label>
+              <select
+                id="cd-serviceType"
+                name="serviceType"
+                value={serviceForm.serviceType}
+                onChange={handleFormChange}
+                required
+              >
+                <option value="">Select service type</option>
+                {servicesList.map((service) => (
+                  <option key={service.id} value={service.id}>
+                    {service.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {serviceForm.unitId === "other" && (
+            <div className="cd-form-row">
+              <div className="cd-form-group">
+                <label htmlFor="cd-unitCategory">RO System Type *</label>
+                <select
+                  id="cd-unitCategory"
+                  name="unitCategory"
+                  value={serviceForm.unitCategory}
+                  onChange={handleFormChange}
+                  required
+                >
+                  <option value="domestic">Domestic RO</option>
+                  <option value="commercial">Commercial RO</option>
+                </select>
+              </div>
+
+              <div className="cd-form-group">
+                <label htmlFor="cd-roModelName">RO Brand / Model *</label>
+                <input
+                  id="cd-roModelName"
+                  name="roModelName"
+                  type="text"
+                  placeholder="e.g., Kent Grand / 250 LPH Plant"
+                  value={serviceForm.roModelName}
+                  onChange={handleFormChange}
+                  required
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="cd-form-group">
+            <label htmlFor="cd-issueDescription">Describe the Issue *</label>
+            <textarea
+              id="cd-issueDescription"
+              name="issueDescription"
+              rows="3"
+              placeholder="e.g., External pre-filter change due, slow flow, high TDS taste..."
+              value={serviceForm.issueDescription}
+              onChange={handleFormChange}
+              required
+            />
+          </div>
+
+          <div className="cd-form-row">
+            <div className="cd-form-group">
+              <label htmlFor="cd-preferredDate">Preferred Date *</label>
+              <input
+                id="cd-preferredDate"
+                name="preferredDate"
+                type="date"
+                min={today}
+                value={serviceForm.preferredDate}
+                onChange={handleFormChange}
+                required
+              />
+            </div>
+
+            <div className="cd-form-group">
+              <label htmlFor="cd-preferredTime">Preferred Time *</label>
+              <select
+                id="cd-preferredTime"
+                name="preferredTime"
+                value={serviceForm.preferredTime}
+                onChange={handleFormChange}
+                required
+              >
+                <option value="">Select time window</option>
+                <option value="9 AM – 12 PM">9 AM – 12 PM</option>
+                <option value="12 PM – 3 PM">12 PM – 3 PM</option>
+                <option value="3 PM – 6 PM">3 PM – 6 PM</option>
+              </select>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="cd-primary-btn"
+            disabled={submitting}
+          >
+            {submitting ? "Submitting Request..." : "Submit Service Request"}
+          </button>
+        </form>
+      </section>
+    );
+  }
+
   return (
     <>
-      <Navbar />
+      <PortalNavbar
+        portalLabel="Customer Portal"
+        navItems={portalNavItems}
+        activeSection={activeSection}
+        onSelectSection={goToSection}
+      />
 
       <main className="cd-page">
         <div className="cd-container">
@@ -251,77 +872,22 @@ function CustomerDashboard() {
             <div className="cd-state-card cd-state-error">{loadError}</div>
           ) : (
             <>
-              {/* Top Profile Header */}
-              <section className="cd-hero">
-                <div>
-                  <div className="cd-eyebrow">
-                    <Droplets size={14} aria-hidden="true" />
-                    CUSTOMER PORTAL
-                    {customer?.customer_number && (
-                      <span className="cd-cust-badge">
-                        Customer #{customer.customer_number}
-                      </span>
-                    )}
-                  </div>
-
-                  <h1>Welcome, {customer?.full_name}</h1>
-
-                  <div className="cd-meta-row">
-                    <span>
-                      <Phone size={14} aria-hidden="true" />
-                      {customer?.phone}
-                    </span>
-                    <span>
-                      <MapPin size={14} aria-hidden="true" />
-                      {customer?.address}, {customer?.city}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="cd-hero-actions">
-                  <button
-                    type="button"
-                    className="cd-primary-btn"
-                    onClick={() => openServiceFormForUnit()}
-                  >
-                    <Plus size={16} aria-hidden="true" />
-                    Raise Service Request
-                  </button>
-
-                  <Link to="/products" className="cd-secondary-btn">
-                    Browse RO Models
-                  </Link>
-                </div>
-              </section>
-
-              {/* Dedicated Upgrade Existing Model CTA Banner */}
-              <section className="cd-upgrade-banner">
-                <div className="cd-upgrade-copy">
-                  <span className="cd-upgrade-tag">
-                    <RefreshCw size={13} aria-hidden="true" />
-                    RO EXCHANGE &amp; UPGRADE
-                  </span>
-                  <h2>Want to upgrade an existing RO model?</h2>
-                  <p>
-                    Pick a newer domestic or commercial purifier from our
-                    catalogue — your customer details and exchange info will be
-                    auto-filled when you book.
-                  </p>
-                </div>
-
+              {activeSection !== "overview" && (
                 <button
                   type="button"
-                  className="cd-upgrade-btn"
-                  onClick={() =>
-                    startUpgradeFlow(
-                      allActiveUnits.length === 1 ? allActiveUnits[0] : null
-                    )
-                  }
+                  className="cd-back-home-btn"
+                  onClick={() => goToSection("overview")}
                 >
-                  Upgrade Existing Model
-                  <ArrowUpRight size={16} aria-hidden="true" />
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  Back to Dashboard Home
                 </button>
-              </section>
+              )}
+
+              {formError && (
+                <div className="api-error-banner" role="alert">
+                  {formError}
+                </div>
+              )}
 
               {successBanner && (
                 <div className="cd-success-banner" role="status">
@@ -330,374 +896,276 @@ function CustomerDashboard() {
                 </div>
               )}
 
-              {/* Summary Stats */}
-              <section className="cd-stats-grid">
-                <div className="cd-stat-card">
-                  <span>Active RO Units</span>
-                  <strong>{allActiveUnits.length}</strong>
-                </div>
-                <div className="cd-stat-card">
-                  <span>Open Service Tickets</span>
-                  <strong>{openTicketsCount}</strong>
-                </div>
-                <div className="cd-stat-card">
-                  <span>Booking Requests</span>
-                  <strong>{bookings.length}</strong>
-                </div>
-                <div className="cd-stat-card">
-                  <span>Active AMC Plans</span>
-                  <strong>{activeAmcCount}</strong>
-                </div>
-              </section>
-
-              {/* Raise Service Request Form */}
-              {showServiceForm && (
-                <section className="cd-section-card" ref={serviceFormRef}>
-                  <div className="cd-section-header">
+              {/* ===================== OVERVIEW (HOME) ===================== */}
+              {activeSection === "overview" && (
+                <>
+                  <section className="cd-hero">
                     <div>
-                      <h2>Raise a Service Request</h2>
-                      <p>
-                        Select one of your registered RO units — your address
-                        and model details are attached automatically.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="cd-text-btn"
-                      onClick={() => setShowServiceForm(false)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-
-                  {formError && (
-                    <div className="api-error-banner" role="alert">
-                      {formError}
-                    </div>
-                  )}
-
-                  <form className="cd-form" onSubmit={handleRaiseService}>
-                    <div className="cd-form-row">
-                      <div className="cd-form-group">
-                        <label htmlFor="cd-unitId">Select RO Unit *</label>
-                        <select
-                          id="cd-unitId"
-                          name="unitId"
-                          value={serviceForm.unitId}
-                          onChange={handleFormChange}
-                          required
-                        >
-                          <option value="">Choose a unit</option>
-                          {allActiveUnits.map((unit) => (
-                            <option key={unit.id} value={String(unit.id)}>
-                              {unit.model_name} ({unit.brand} •{" "}
-                              {unit.category === "commercial"
-                                ? "Commercial"
-                                : "Domestic"}
-                              )
-                            </option>
-                          ))}
-                          <option value="other">
-                            Other / Unlisted RO Unit
-                          </option>
-                        </select>
+                      <div className="cd-eyebrow">
+                        <Droplets size={14} aria-hidden="true" />
+                        CUSTOMER PORTAL
+                        {customer?.customer_number && (
+                          <span className="cd-cust-badge">
+                            Customer #{customer.customer_number}
+                          </span>
+                        )}
                       </div>
 
-                      <div className="cd-form-group">
-                        <label htmlFor="cd-serviceType">
-                          Service Required *
-                        </label>
-                        <select
-                          id="cd-serviceType"
-                          name="serviceType"
-                          value={serviceForm.serviceType}
-                          onChange={handleFormChange}
-                          required
-                        >
-                          <option value="">Select service type</option>
-                          {servicesList.map((service) => (
-                            <option key={service.id} value={service.id}>
-                              {service.title}
-                            </option>
-                          ))}
-                        </select>
+                      <h1>Welcome, {customer?.full_name}</h1>
+
+                      <div className="cd-meta-row">
+                        <span>
+                          <Phone size={14} aria-hidden="true" />
+                          {customer?.phone}
+                        </span>
+                        <span>
+                          <MapPin size={14} aria-hidden="true" />
+                          {customer?.address}, {customer?.city}
+                        </span>
                       </div>
                     </div>
 
-                    {serviceForm.unitId === "other" && (
-                      <div className="cd-form-row">
-                        <div className="cd-form-group">
-                          <label htmlFor="cd-unitCategory">
-                            RO System Type *
-                          </label>
-                          <select
-                            id="cd-unitCategory"
-                            name="unitCategory"
-                            value={serviceForm.unitCategory}
-                            onChange={handleFormChange}
-                            required
-                          >
-                            <option value="domestic">Domestic RO</option>
-                            <option value="commercial">Commercial RO</option>
-                          </select>
-                        </div>
-
-                        <div className="cd-form-group">
-                          <label htmlFor="cd-roModelName">
-                            RO Brand / Model *
-                          </label>
-                          <input
-                            id="cd-roModelName"
-                            name="roModelName"
-                            type="text"
-                            placeholder="e.g., Kent Grand / 250 LPH Plant"
-                            value={serviceForm.roModelName}
-                            onChange={handleFormChange}
-                            required
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="cd-form-group">
-                      <label htmlFor="cd-issueDescription">
-                        Describe the Issue *
-                      </label>
-                      <textarea
-                        id="cd-issueDescription"
-                        name="issueDescription"
-                        rows="3"
-                        placeholder="e.g., Slow flow, TDS high, routine filter replacement, water leak..."
-                        value={serviceForm.issueDescription}
-                        onChange={handleFormChange}
-                        required
-                      />
-                    </div>
-
-                    <div className="cd-form-row">
-                      <div className="cd-form-group">
-                        <label htmlFor="cd-preferredDate">
-                          Preferred Date *
-                        </label>
-                        <input
-                          id="cd-preferredDate"
-                          name="preferredDate"
-                          type="date"
-                          min={today}
-                          value={serviceForm.preferredDate}
-                          onChange={handleFormChange}
-                          required
-                        />
-                      </div>
-
-                      <div className="cd-form-group">
-                        <label htmlFor="cd-preferredTime">
-                          Preferred Time *
-                        </label>
-                        <select
-                          id="cd-preferredTime"
-                          name="preferredTime"
-                          value={serviceForm.preferredTime}
-                          onChange={handleFormChange}
-                          required
-                        >
-                          <option value="">Select time window</option>
-                          <option value="9 AM – 12 PM">9 AM – 12 PM</option>
-                          <option value="12 PM – 3 PM">12 PM – 3 PM</option>
-                          <option value="3 PM – 6 PM">3 PM – 6 PM</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="cd-primary-btn"
-                      disabled={submitting}
-                    >
-                      {submitting
-                        ? "Submitting Request..."
-                        : "Submit Service Request"}
-                    </button>
-                  </form>
-                </section>
-              )}
-
-              {/* Registered RO Units (Active + Model History with Category Filters) */}
-              <section className="cd-section-card">
-                <div className="cd-section-header">
-                  <div>
-                    <h2>My RO Units &amp; Model History</h2>
-                    <p>
-                      All domestic and commercial systems linked to your
-                      account, separated into active units and past exchanges.
-                    </p>
-                  </div>
-
-                  {units.length > 0 && (
-                    <div
-                      className="cd-filter-pills"
-                      role="group"
-                      aria-label="Filter RO units by category"
-                    >
+                    <div className="cd-hero-actions">
                       <button
                         type="button"
-                        className={`cd-filter-pill ${
-                          unitFilter === "all" ? "active" : ""
-                        }`}
-                        onClick={() => setUnitFilter("all")}
+                        className="cd-primary-btn"
+                        onClick={() => openServiceFormForUnit()}
                       >
-                        All ({units.length})
+                        <Plus size={16} aria-hidden="true" />
+                        Raise Service Request
                       </button>
+
                       <button
                         type="button"
-                        className={`cd-filter-pill ${
-                          unitFilter === "domestic" ? "active" : ""
-                        }`}
-                        onClick={() => setUnitFilter("domestic")}
+                        className="cd-secondary-btn"
+                        onClick={() => goToSection("services")}
                       >
-                        Domestic ({domesticCount})
-                      </button>
-                      <button
-                        type="button"
-                        className={`cd-filter-pill ${
-                          unitFilter === "commercial" ? "active" : ""
-                        }`}
-                        onClick={() => setUnitFilter("commercial")}
-                      >
-                        Commercial ({commercialCount})
+                        Service History ({tickets.length})
                       </button>
                     </div>
-                  )}
-                </div>
+                  </section>
 
-                {units.length === 0 ? (
-                  <div className="cd-empty-box">
-                    <p>
-                      No RO units are linked to your account yet. Units
-                      installed by Empee Aqua will appear here once updated by
-                      our team.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    {/* Active Models */}
-                    <div className="cd-subsection-label">
-                      Active Units ({activeUnits.length})
-                    </div>
-
-                    {activeUnits.length === 0 ? (
-                      <div className="cd-empty-box">
-                        No active{" "}
-                        {unitFilter === "all" ? "" : `${unitFilter} `}units
-                        found.
+                  {/* Upcoming Service Reminder Cards (One clean card per active domestic unit) */}
+                  {activeDomesticUnits.length > 0 && (
+                    <section className="cd-reminders-wrap">
+                      <div className="cd-reminders-title">
+                        <Bell size={15} aria-hidden="true" />
+                        Upcoming Service Reminders (Domestic RO)
                       </div>
-                    ) : (
-                      <div className="cd-units-grid">
-                        {activeUnits.map((unit) => {
-                          const isCommercial = unit.category === "commercial";
+
+                      <div className="cd-reminders-grid">
+                        {activeDomesticUnits.map((unit) => {
+                          const dueInfo = getDueBadge(unit.days_until_service);
                           return (
-                            <article key={unit.id} className="cd-unit-card">
-                              <div className="cd-unit-top">
-                                <span
-                                  className={`cd-cat-tag ${
-                                    isCommercial
-                                      ? "cd-cat-commercial"
-                                      : "cd-cat-domestic"
-                                  }`}
-                                >
-                                  {isCommercial ? (
-                                    <Factory size={13} aria-hidden="true" />
-                                  ) : (
-                                    <Droplets size={13} aria-hidden="true" />
-                                  )}
-                                  {isCommercial
-                                    ? "Commercial RO"
-                                    : "Domestic RO"}
-                                </span>
+                            <article
+                              key={unit.id}
+                              className={`cd-reminder-card cd-reminder-${dueInfo.tone}`}
+                            >
+                              <div className="cd-reminder-top">
+                                <div>
+                                  <span className="cd-reminder-model">
+                                    {unit.model_name}
+                                  </span>
+                                  <h3>
+                                    Next Service:{" "}
+                                    {formatDate(unit.next_service_due)}
+                                  </h3>
+                                </div>
 
-                                <span className="cd-pill cd-pill-active">
-                                  Active
+                                <span
+                                  className={`cd-due-badge cd-due-${dueInfo.tone}`}
+                                >
+                                  {dueInfo.label}
                                 </span>
                               </div>
 
-                              <h3>{unit.model_name}</h3>
-                              <p className="cd-unit-brand">
-                                {unit.brand}
-                                {unit.serial_number
-                                  ? ` • Serial: ${unit.serial_number}`
-                                  : ""}
+                              <p className="cd-reminder-meta">
+                                {unit.pre_filter_label} (₹{unit.pre_filter_cost}
+                                ) •{" "}
+                                {unit.household_members
+                                  ? `${unit.household_members} household members`
+                                  : "Default 4 members"}{" "}
+                                • Every {unit.pre_filter_interval_months || 4}{" "}
+                                months
                               </p>
 
-                              {unit.installation_address && (
-                                <p className="cd-unit-location">
-                                  <MapPin size={13} aria-hidden="true" />
-                                  {unit.installation_address}
-                                </p>
-                              )}
-
-                              <dl className="cd-unit-details">
-                                <div>
-                                  <dt>Installed</dt>
-                                  <dd>{formatDate(unit.install_date)}</dd>
-                                </div>
-                                <div>
-                                  <dt>Warranty Till</dt>
-                                  <dd>{formatDate(unit.warranty_end)}</dd>
-                                </div>
-                                <div>
-                                  <dt>AMC Status</dt>
-                                  <dd className="cd-capitalize">
-                                    {unit.amc_status}
-                                    {unit.amc_expiry
-                                      ? ` (till ${formatDate(unit.amc_expiry)})`
-                                      : ""}
-                                  </dd>
-                                </div>
-                              </dl>
-
-                              {unit.replaced_unit_id && (
-                                <div className="cd-exchange-tag">
-                                  <RefreshCw size={13} aria-hidden="true" />
-                                  Upgraded via old RO exchange
-                                </div>
-                              )}
-
-                              <div className="cd-unit-actions">
+                              <div className="cd-reminder-bottom">
+                                <span className="cd-visit-note">
+                                  Min. visit charge ₹300 (Hosur)
+                                </span>
                                 <button
                                   type="button"
-                                  className="cd-unit-action-btn"
-                                  onClick={() => openServiceFormForUnit(unit.id)}
+                                  className="cd-reminder-btn"
+                                  onClick={() =>
+                                    openServiceFormForUnit(unit.id)
+                                  }
                                 >
                                   <Wrench size={14} aria-hidden="true" />
-                                  Request Service
-                                </button>
-
-                                <button
-                                  type="button"
-                                  className="cd-unit-upgrade-btn"
-                                  onClick={() => startUpgradeFlow(unit)}
-                                >
-                                  <RefreshCw size={14} aria-hidden="true" />
-                                  Upgrade Model
+                                  Book Service
                                 </button>
                               </div>
                             </article>
                           );
                         })}
                       </div>
+                    </section>
+                  )}
+
+                  {renderServiceFormBlock()}
+
+                  {/* Upgrade CTA Banner */}
+                  <section className="cd-upgrade-banner">
+                    <div className="cd-upgrade-copy">
+                      <span className="cd-upgrade-tag">
+                        <RefreshCw size={13} aria-hidden="true" />
+                        RO EXCHANGE &amp; UPGRADE
+                      </span>
+                      <h2>Want to upgrade an existing RO model?</h2>
+                      <p>
+                        Choose a newer domestic or commercial model from our
+                        catalogue — your saved customer details and exchange
+                        info auto-fill automatically.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="cd-upgrade-btn"
+                      onClick={() =>
+                        startUpgradeFlow(
+                          allActiveUnits.length === 1 ? allActiveUnits[0] : null
+                        )
+                      }
+                    >
+                      Upgrade Existing Model
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </button>
+                  </section>
+
+                  {/* Active Units Preview */}
+                  <section className="cd-section-card">
+                    <div className="cd-section-header">
+                      <div>
+                        <h2>My Active RO Units ({allActiveUnits.length})</h2>
+                        <p>
+                          Update household members to keep your external
+                          pre-filter reminder accurate, or expand any unit to
+                          check spare warranties &amp; AMC terms.
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="cd-secondary-btn"
+                        onClick={() => goToSection("units")}
+                      >
+                        View All &amp; History
+                      </button>
+                    </div>
+
+                    {allActiveUnits.length === 0 ? (
+                      <div className="cd-empty-box">
+                        No active RO units are linked yet. Units installed by
+                        Empee Aqua will appear here automatically.
+                      </div>
+                    ) : (
+                      <div className="cd-units-grid">
+                        {allActiveUnits.map((unit) => (
+                          <UnitCard
+                            key={unit.id}
+                            unit={unit}
+                            onRequestService={openServiceFormForUnit}
+                            onUpgrade={startUpgradeFlow}
+                            onSavePreferences={handleSaveUnitPreferences}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+
+              {/* ===================== MY UNITS & MODEL HISTORY ===================== */}
+              {activeSection === "units" && (
+                <>
+                  {renderServiceFormBlock()}
+
+                  <section className="cd-section-card">
+                    <div className="cd-section-header">
+                      <div>
+                        <h2>My RO Units &amp; Model History</h2>
+                        <p>
+                          All active domestic &amp; commercial models, per-spare
+                          warranties, AMC coverage, and past exchanges.
+                        </p>
+                      </div>
+
+                      {units.length > 0 && (
+                        <div className="cd-filter-pills">
+                          <button
+                            type="button"
+                            className={`cd-filter-pill ${
+                              unitFilter === "all" ? "active" : ""
+                            }`}
+                            onClick={() => setUnitFilter("all")}
+                          >
+                            All ({units.length})
+                          </button>
+                          <button
+                            type="button"
+                            className={`cd-filter-pill ${
+                              unitFilter === "domestic" ? "active" : ""
+                            }`}
+                            onClick={() => setUnitFilter("domestic")}
+                          >
+                            Domestic ({domesticCount})
+                          </button>
+                          <button
+                            type="button"
+                            className={`cd-filter-pill ${
+                              unitFilter === "commercial" ? "active" : ""
+                            }`}
+                            onClick={() => setUnitFilter("commercial")}
+                          >
+                            Commercial ({commercialCount})
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="cd-subsection-label">
+                      Active Units ({activeFilteredUnits.length})
+                    </div>
+
+                    {activeFilteredUnits.length === 0 ? (
+                      <div className="cd-empty-box">
+                        No active units found in this category.
+                      </div>
+                    ) : (
+                      <div className="cd-units-grid">
+                        {activeFilteredUnits.map((unit) => (
+                          <UnitCard
+                            key={unit.id}
+                            unit={unit}
+                            defaultExpanded
+                            onRequestService={openServiceFormForUnit}
+                            onUpgrade={startUpgradeFlow}
+                            onSavePreferences={handleSaveUnitPreferences}
+                          />
+                        ))}
+                      </div>
                     )}
 
-                    {/* Past / Exchanged Model History */}
-                    {historyUnits.length > 0 && (
+                    {historyFilteredUnits.length > 0 && (
                       <div className="cd-history-block">
-                        <div className="cd-subsection-label cd-history-label">
+                        <div className="cd-subsection-label">
                           <History size={14} aria-hidden="true" />
                           Model History — Exchanged &amp; Past Units (
-                          {historyUnits.length})
+                          {historyFilteredUnits.length})
                         </div>
 
                         <div className="cd-history-list">
-                          {historyUnits.map((unit) => {
+                          {historyFilteredUnits.map((unit) => {
                             const isCommercial = unit.category === "commercial";
                             const replacementName = findReplacementModelName(
                               unit.id
@@ -707,56 +1175,41 @@ function CustomerDashboard() {
                                 key={unit.id}
                                 className="cd-history-item"
                               >
-                                <div className="cd-history-main">
-                                  <div className="cd-history-badges">
-                                    <span
-                                      className={`cd-cat-tag ${
-                                        isCommercial
-                                          ? "cd-cat-commercial"
-                                          : "cd-cat-domestic"
-                                      }`}
-                                    >
-                                      {isCommercial ? (
-                                        <Factory size={12} aria-hidden="true" />
-                                      ) : (
-                                        <Droplets
-                                          size={12}
-                                          aria-hidden="true"
-                                        />
-                                      )}
-                                      {isCommercial
-                                        ? "Commercial RO"
-                                        : "Domestic RO"}
-                                    </span>
+                                <div className="cd-history-badges">
+                                  <span
+                                    className={`cd-cat-tag ${
+                                      isCommercial
+                                        ? "cd-cat-commercial"
+                                        : "cd-cat-domestic"
+                                    }`}
+                                  >
+                                    {isCommercial
+                                      ? "Commercial RO"
+                                      : "Domestic RO"}
+                                  </span>
+                                  <span
+                                    className={`cd-pill cd-pill-${unit.status}`}
+                                  >
+                                    {unit.status === "exchanged"
+                                      ? "Exchanged"
+                                      : "Retired"}
+                                  </span>
+                                </div>
 
-                                    <span
-                                      className={`cd-pill cd-pill-${unit.status}`}
-                                    >
-                                      {unit.status === "exchanged"
-                                        ? "Exchanged"
-                                        : "Retired"}
-                                    </span>
-                                  </div>
+                                <h4>
+                                  {unit.model_name} <span>({unit.brand})</span>
+                                </h4>
 
-                                  <h4>
-                                    {unit.model_name}{" "}
-                                    <span>({unit.brand})</span>
-                                  </h4>
-
-                                  <div className="cd-history-meta">
-                                    <span>
-                                      Installed: {formatDate(unit.install_date)}
+                                <div className="cd-history-meta">
+                                  <span>
+                                    Installed: {formatDate(unit.install_date)}
+                                  </span>
+                                  {replacementName && (
+                                    <span className="cd-replacement-note">
+                                      <RefreshCw size={12} aria-hidden="true" />
+                                      Upgraded to {replacementName}
                                     </span>
-                                    {replacementName && (
-                                      <span className="cd-replacement-note">
-                                        <RefreshCw
-                                          size={12}
-                                          aria-hidden="true"
-                                        />
-                                        Upgraded to {replacementName}
-                                      </span>
-                                    )}
-                                  </div>
+                                  )}
                                 </div>
                               </article>
                             );
@@ -764,194 +1217,412 @@ function CustomerDashboard() {
                         </div>
                       </div>
                     )}
-                  </>
-                )}
-              </section>
+                  </section>
+                </>
+              )}
 
-              {/* Saved Booking & Upgrade Requests */}
-              <section className="cd-section-card">
-                <div className="cd-section-header">
-                  <div>
-                    <h2>My Bookings &amp; Upgrade Requests</h2>
-                    <p>
-                      Track your new RO orders, model upgrades, and installation
-                      status.
-                    </p>
-                  </div>
+              {/* ===================== SERVICE HISTORY ===================== */}
+              {activeSection === "services" && (
+                <>
+                  {renderServiceFormBlock()}
 
-                  <Link to="/products" className="cd-secondary-btn">
-                    <Package size={15} aria-hidden="true" />
-                    New Booking
-                  </Link>
-                </div>
-
-                {bookings.length === 0 ? (
-                  <div className="cd-empty-box">
-                    <p>
-                      You don&apos;t have any RO booking or upgrade requests
-                      yet. Explore our models to book a new purifier or exchange
-                      an older unit.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="cd-tickets-list">
-                    {bookings.map((booking) => (
-                      <article key={booking.id} className="cd-ticket-card">
-                        <div className="cd-ticket-top">
-                          <div>
-                            <span className="cd-ticket-ref">
-                              {booking.booking_ref}
-                            </span>
-                            <h3>{booking.product_name}</h3>
-                          </div>
-
-                          <span
-                            className={`cd-pill cd-pill-${booking.status}`}
-                          >
-                            {BOOKING_STATUS_LABELS[booking.status] ||
-                              booking.status}
-                          </span>
-                        </div>
-
-                        <div className="cd-ticket-meta">
-                          <span>
-                            <Calendar size={14} aria-hidden="true" />
-                            Preferred Slot: {formatDate(booking.preferred_date)}
-                            {booking.preferred_time
-                              ? ` • ${booking.preferred_time}`
-                              : ""}
-                          </span>
-
-                          <span>
-                            <MapPin size={14} aria-hidden="true" />
-                            {booking.address}, {booking.city}
-                          </span>
-
-                          <span>
-                            <Clock size={14} aria-hidden="true" />
-                            Submitted: {formatDate(booking.created_at)}
-                          </span>
-                        </div>
-
-                        {booking.has_old_ro_exchange && (
-                          <div className="cd-ticket-work">
-                            <span className="cd-exchange-inline">
-                              <RefreshCw size={14} aria-hidden="true" />
-                              <strong>Upgrade / Exchange:</strong>{" "}
-                              {booking.old_ro_details || "Old RO unit exchange"}
-                            </span>
-                          </div>
-                        )}
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {/* Service Tickets History */}
-              <section className="cd-section-card">
-                <div className="cd-section-header">
-                  <div>
-                    <h2>Service Requests &amp; History</h2>
-                    <p>
-                      Track technician assignment, work notes, and billing
-                      updates.
-                    </p>
-                  </div>
-                </div>
-
-                {tickets.length === 0 ? (
-                  <div className="cd-empty-box">
-                    <p>
-                      You haven&apos;t raised any service requests online yet.
-                      Use <strong>Raise Service Request</strong> above whenever
-                      you need filter changes, repair, or AMC servicing.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="cd-tickets-list">
-                    {tickets.map((ticket) => (
-                      <article key={ticket.id} className="cd-ticket-card">
-                        <div className="cd-ticket-top">
-                          <div>
-                            <span className="cd-ticket-ref">
-                              {ticket.ticket_ref}
-                            </span>
-                            <h3>
-                              {getServiceLabel(ticket.service_type)} —{" "}
-                              {ticket.ro_model_name}
-                            </h3>
-                          </div>
-
-                          <span className={`cd-pill cd-pill-${ticket.status}`}>
-                            {TICKET_STATUS_LABELS[ticket.status] ||
-                              ticket.status}
-                          </span>
-                        </div>
-
-                        <p className="cd-ticket-desc">
-                          {ticket.issue_description}
+                  <section className="cd-section-card">
+                    <div className="cd-section-header">
+                      <div>
+                        <h2>Service Requests &amp; History</h2>
+                        <p>
+                          Track technician assignment, replaced spares, and
+                          payment status.
                         </p>
+                      </div>
 
-                        <div className="cd-ticket-meta">
-                          <span
-                            className={`cd-cat-tag ${
-                              ticket.unit_category === "commercial"
-                                ? "cd-cat-commercial"
-                                : "cd-cat-domestic"
-                            }`}
-                          >
-                            {ticket.unit_category === "commercial"
-                              ? "Commercial"
-                              : "Domestic"}
-                          </span>
+                      <button
+                        type="button"
+                        className="cd-primary-btn"
+                        onClick={() => openServiceFormForUnit()}
+                      >
+                        <Plus size={15} aria-hidden="true" />
+                        Raise Service Request
+                      </button>
+                    </div>
 
-                          <span>
-                            <Calendar size={14} aria-hidden="true" />
-                            Preferred: {formatDate(ticket.preferred_date)}
-                            {ticket.preferred_time
-                              ? ` • ${ticket.preferred_time}`
-                              : ""}
-                          </span>
-
-                          <span>
-                            <Clock size={14} aria-hidden="true" />
-                            Logged: {formatDate(ticket.created_at)}
-                          </span>
-
-                          {ticket.assigned_technician_name && (
-                            <span>
-                              <ShieldCheck size={14} aria-hidden="true" />
-                              Technician: {ticket.assigned_technician_name}
-                            </span>
-                          )}
-                        </div>
-
-                        {(ticket.spares_used ||
-                          ticket.service_charge !== null) && (
-                          <div className="cd-ticket-work">
-                            {ticket.spares_used && (
+                    {tickets.length === 0 ? (
+                      <div className="cd-empty-box">
+                        You haven&apos;t raised any service requests online yet.
+                      </div>
+                    ) : (
+                      <div className="cd-tickets-list">
+                        {tickets.map((ticket) => (
+                          <article key={ticket.id} className="cd-ticket-card">
+                            <div className="cd-ticket-top">
                               <div>
-                                <strong>Spares / Work:</strong>{" "}
-                                {ticket.spares_used}
+                                <span className="cd-ticket-ref">
+                                  {ticket.ticket_ref}
+                                </span>
+                                <h3>
+                                  {getServiceLabel(ticket.service_type)} —{" "}
+                                  {ticket.ro_model_name}
+                                </h3>
+                              </div>
+
+                              <span
+                                className={`cd-pill cd-pill-${ticket.status}`}
+                              >
+                                {TICKET_STATUS_LABELS[ticket.status] ||
+                                  ticket.status}
+                              </span>
+                            </div>
+
+                            <p className="cd-ticket-desc">
+                              {ticket.issue_description}
+                            </p>
+
+                            <div className="cd-ticket-meta">
+                              <span
+                                className={`cd-cat-tag ${
+                                  ticket.unit_category === "commercial"
+                                    ? "cd-cat-commercial"
+                                    : "cd-cat-domestic"
+                                }`}
+                              >
+                                {ticket.unit_category === "commercial"
+                                  ? "Commercial"
+                                  : "Domestic"}
+                              </span>
+
+                              <span>
+                                <Calendar size={14} aria-hidden="true" />
+                                Preferred: {formatDate(ticket.preferred_date)}
+                                {ticket.preferred_time
+                                  ? ` • ${ticket.preferred_time}`
+                                  : ""}
+                              </span>
+
+                              <span>
+                                <Clock size={14} aria-hidden="true" />
+                                Logged: {formatDate(ticket.created_at)}
+                              </span>
+
+                              {ticket.assigned_technician_name && (
+                                <span>
+                                  <ShieldCheck size={14} aria-hidden="true" />
+                                  Technician: {ticket.assigned_technician_name}
+                                </span>
+                              )}
+                            </div>
+
+                            {(ticket.spares_used ||
+                              ticket.service_charge !== null) && (
+                              <div className="cd-ticket-work">
+                                {ticket.spares_used && (
+                                  <div>
+                                    <strong>Spares / Work:</strong>{" "}
+                                    {ticket.spares_used}
+                                  </div>
+                                )}
+                                {ticket.service_charge !== null && (
+                                  <div>
+                                    <strong>Service Charge:</strong> ₹
+                                    {Number(
+                                      ticket.service_charge
+                                    ).toLocaleString("en-IN")}{" "}
+                                    ({ticket.payment_status})
+                                  </div>
+                                )}
                               </div>
                             )}
-                            {ticket.service_charge !== null && (
-                              <div>
-                                <strong>Service Charge:</strong> ₹
-                                {Number(ticket.service_charge).toLocaleString(
-                                  "en-IN"
-                                )}{" "}
-                                ({ticket.payment_status})
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    ))}
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+
+              {/* ===================== BOOKING HISTORY ===================== */}
+              {activeSection === "bookings" && (
+                <section className="cd-section-card">
+                  <div className="cd-section-header">
+                    <div>
+                      <h2>My Bookings &amp; Upgrade Requests</h2>
+                      <p>
+                        Track your new RO orders, old RO exchanges, and
+                        installation status.
+                      </p>
+                    </div>
+
+                    <Link to="/products" className="cd-primary-btn">
+                      <Package size={15} aria-hidden="true" />
+                      Browse &amp; Book RO
+                    </Link>
                   </div>
-                )}
-              </section>
+
+                  {bookings.length === 0 ? (
+                    <div className="cd-empty-box">
+                      No RO bookings or upgrade requests yet.
+                    </div>
+                  ) : (
+                    <div className="cd-tickets-list">
+                      {bookings.map((booking) => (
+                        <article key={booking.id} className="cd-ticket-card">
+                          <div className="cd-ticket-top">
+                            <div>
+                              <span className="cd-ticket-ref">
+                                {booking.booking_ref}
+                              </span>
+                              <h3>{booking.product_name}</h3>
+                            </div>
+
+                            <span
+                              className={`cd-pill cd-pill-${booking.status}`}
+                            >
+                              {BOOKING_STATUS_LABELS[booking.status] ||
+                                booking.status}
+                            </span>
+                          </div>
+
+                          <div className="cd-ticket-meta">
+                            <span>
+                              <Calendar size={14} aria-hidden="true" />
+                              Preferred Slot:{" "}
+                              {formatDate(booking.preferred_date)}
+                              {booking.preferred_time
+                                ? ` • ${booking.preferred_time}`
+                                : ""}
+                            </span>
+                            <span>
+                              <MapPin size={14} aria-hidden="true" />
+                              {booking.address}, {booking.city}
+                            </span>
+                            <span>
+                              <Clock size={14} aria-hidden="true" />
+                              Submitted: {formatDate(booking.created_at)}
+                            </span>
+                          </div>
+
+                          {booking.has_old_ro_exchange && (
+                            <div className="cd-ticket-work">
+                              <span className="cd-exchange-inline">
+                                <RefreshCw size={14} aria-hidden="true" />
+                                <strong>Upgrade / Exchange:</strong>{" "}
+                                {booking.old_ro_details ||
+                                  "Old RO unit exchange"}
+                              </span>
+                            </div>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* ===================== QUOTES & POS ===================== */}
+              {activeSection === "quotes" && (
+                <section className="cd-section-card">
+                  <div className="cd-section-header">
+                    <div>
+                      <h2>Quotations, Demos &amp; Purchase Orders</h2>
+                      <p>
+                        View submitted commercial/custom enquiries, official
+                        Empee Aqua quotations, and uploaded PO documents.
+                      </p>
+                    </div>
+
+                    <Link
+                      to="/request-quote?type=commercial"
+                      className="cd-primary-btn"
+                    >
+                      <FileText size={15} aria-hidden="true" />
+                      Request New Quote
+                    </Link>
+                  </div>
+
+                  {quoteRequests.length === 0 ? (
+                    <div className="cd-empty-box">
+                      No quotation or demo requests are linked to your mobile
+                      number yet.
+                    </div>
+                  ) : (
+                    <div className="cd-tickets-list">
+                      {quoteRequests.map((req) => (
+                        <article key={req.id} className="cd-ticket-card">
+                          <div className="cd-ticket-top">
+                            <div>
+                              <span className="cd-ticket-ref">
+                                {req.reference_code}
+                              </span>
+                              <h3>
+                                {req.company_name
+                                  ? `${req.company_name} — `
+                                  : ""}
+                                {req.product_name || "Custom Water Treatment"}
+                              </h3>
+                            </div>
+                            <span className={`cd-pill cd-pill-${req.status}`}>
+                              {req.status.replace("_", " ")}
+                            </span>
+                          </div>
+
+                          <div className="cd-ticket-meta">
+                            <span
+                              className={`cd-cat-tag ${
+                                req.customer_type === "commercial"
+                                  ? "cd-cat-commercial"
+                                  : "cd-cat-domestic"
+                              }`}
+                            >
+                              {req.customer_type} {req.request_kind}
+                            </span>
+                            {req.required_lph && (
+                              <span>Capacity: {req.required_lph}</span>
+                            )}
+                            {req.approx_tds && (
+                              <span>Input TDS: {req.approx_tds} ppm</span>
+                            )}
+                            <span>Submitted: {formatDate(req.created_at)}</span>
+                          </div>
+
+                          {req.quotations?.length > 0 && (
+                            <div className="cd-quote-docs">
+                              {req.quotations.map((q) => (
+                                <div key={q.id} className="cd-quote-doc-row">
+                                  <div>
+                                    <strong>
+                                      Official Quote {q.quote_number}
+                                    </strong>{" "}
+                                    • ₹
+                                    {Number(q.grand_total).toLocaleString(
+                                      "en-IN"
+                                    )}
+                                    {q.po_number && (
+                                      <span> • PO #{q.po_number}</span>
+                                    )}
+                                  </div>
+                                  <Link
+                                    to={`/quote/${q.access_token}`}
+                                    className="cd-reminder-btn"
+                                  >
+                                    View Quote / PO
+                                  </Link>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* ===================== MY PROFILE ===================== */}
+              {activeSection === "profile" && (
+                <section className="cd-section-card">
+                  <div className="cd-section-header">
+                    <div>
+                      <h2>My Profile Details</h2>
+                      <p>
+                        Keep your service address and contact details current so
+                        technicians can reach you smoothly.
+                      </p>
+                    </div>
+                  </div>
+
+                  <dl className="cd-profile-readonly">
+                    <div>
+                      <dt>Full Name</dt>
+                      <dd>{customer?.full_name}</dd>
+                    </div>
+                    <div>
+                      <dt>Customer Number</dt>
+                      <dd>{customer?.customer_number || "Online Account"}</dd>
+                    </div>
+                    <div>
+                      <dt>Registered Mobile</dt>
+                      <dd>{customer?.phone}</dd>
+                    </div>
+                  </dl>
+
+                  <form className="cd-form" onSubmit={handleSaveProfile}>
+                    <div className="cd-form-row">
+                      <div className="cd-form-group">
+                        <label htmlFor="prof-email">Email Address</label>
+                        <input
+                          id="prof-email"
+                          type="email"
+                          value={profileForm.email}
+                          onChange={(e) =>
+                            setProfileForm((p) => ({
+                              ...p,
+                              email: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+
+                      <div className="cd-form-group">
+                        <label htmlFor="prof-alt">
+                          Alternate Mobile (Optional)
+                        </label>
+                        <input
+                          id="prof-alt"
+                          type="tel"
+                          maxLength={10}
+                          placeholder="10-digit number"
+                          value={profileForm.alternate_phone}
+                          onChange={(e) =>
+                            setProfileForm((p) => ({
+                              ...p,
+                              alternate_phone: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="cd-form-group">
+                      <label htmlFor="prof-city">City / Area *</label>
+                      <input
+                        id="prof-city"
+                        type="text"
+                        required
+                        value={profileForm.city}
+                        onChange={(e) =>
+                          setProfileForm((p) => ({
+                            ...p,
+                            city: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+
+                    <div className="cd-form-group">
+                      <label htmlFor="prof-address">Full Address *</label>
+                      <textarea
+                        id="prof-address"
+                        rows="3"
+                        required
+                        value={profileForm.address}
+                        onChange={(e) =>
+                          setProfileForm((p) => ({
+                            ...p,
+                            address: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="cd-primary-btn"
+                      disabled={savingProfile}
+                    >
+                      {savingProfile ? "Saving Profile..." : "Save Profile"}
+                    </button>
+                  </form>
+                </section>
+              )}
             </>
           )}
         </div>

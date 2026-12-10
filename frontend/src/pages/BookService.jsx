@@ -488,9 +488,11 @@ function BookService() {
                 </div>
 
                 <p className="bs-notice">
-                  Preferred slots are requests, not automatically confirmed
-                  appointments. Our team will contact you to confirm the visit
-                  and estimated service charges.
+                  <strong>Minimum Service Charge:</strong> A minimum visit
+                  charge of <strong>₹300</strong> applies within local Hosur
+                  (varies by distance/location), excluding replaced spares or
+                  filters. Preferred slots are confirmed over call before
+                  technician dispatch.
                 </p>
 
                 <button

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 
 from ..extensions import db
@@ -49,6 +50,7 @@ class Booking(db.Model):
         return {
             "id": self.id,
             "booking_ref": self.booking_ref,
+            "customer_id": self.customer_id,
             "product_id": self.product_id,
             "product_name": self.product_name,
             "full_name": self.full_name,
@@ -109,12 +111,19 @@ class QuoteRequest(db.Model):
     preferred_time = db.Column(db.String(40), nullable=True)
     notes = db.Column(db.Text, nullable=True)
 
-    # "new" | "contacted" | "quoted" | "converted" | "closed"
+    # "new" | "contacted" | "quoted" | "po_received" | "converted" | "closed"
     status = db.Column(db.String(25), nullable=False, default="new", index=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
-    def to_dict(self) -> dict:
-        return {
+    quotations = db.relationship(
+        "Quotation",
+        back_populates="quote_request",
+        cascade="all, delete-orphan",
+        order_by="Quotation.created_at.desc()",
+    )
+
+    def to_dict(self, include_quotations: bool = True) -> dict:
+        data = {
             "id": self.id,
             "reference_code": self.reference_code,
             "request_kind": self.request_kind,
@@ -127,12 +136,103 @@ class QuoteRequest(db.Model):
             "company_name": self.company_name,
             "gstin": self.gstin,
             "city": self.city,
+            "address": self.address,
             "water_source": self.water_source,
             "approx_tds": self.approx_tds,
             "required_lph": self.required_lph,
+            "site_area": self.site_area,
+            "budget_range": self.budget_range,
+            "preferred_date": (
+                self.preferred_date.isoformat() if self.preferred_date else None
+            ),
+            "preferred_time": self.preferred_time,
+            "notes": self.notes,
             "status": self.status,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+        if include_quotations:
+            data["quotations"] = [q.to_dict() for q in self.quotations]
+        return data
+
+
+class Quotation(db.Model):
+    """
+    Official GST quotation issued by Admin for a QuoteRequest,
+    with online client review link and Purchase Order (PO) document storage.
+    """
+
+    __tablename__ = "quotations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    quote_request_id = db.Column(
+        db.Integer, db.ForeignKey("quote_requests.id"), index=True, nullable=False
+    )
+    customer_id = db.Column(
+        db.Integer, db.ForeignKey("customers.id"), index=True, nullable=True
+    )
+
+    quote_number = db.Column(db.String(40), unique=True, index=True, nullable=False)
+    access_token = db.Column(db.String(64), unique=True, index=True, nullable=False)
+
+    items_json = db.Column(db.Text, nullable=False, default="[]")
+    subtotal = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    tax_amount = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    grand_total = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+
+    valid_until = db.Column(db.Date, nullable=True)
+    payment_terms = db.Column(db.Text, nullable=True)
+    delivery_terms = db.Column(db.Text, nullable=True)
+    admin_notes = db.Column(db.Text, nullable=True)
+
+    # "draft" | "sent" | "po_received" | "approved" | "completed" | "rejected"
+    status = db.Column(db.String(25), nullable=False, default="sent", index=True)
+
+    # Client Purchase Order (PO) submission
+    po_number = db.Column(db.String(80), nullable=True)
+    po_date = db.Column(db.Date, nullable=True)
+    po_file_name = db.Column(db.String(200), nullable=True)
+    po_file_path = db.Column(db.String(300), nullable=True)
+    client_remarks = db.Column(db.Text, nullable=True)
+
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    quote_request = db.relationship("QuoteRequest", back_populates="quotations")
+
+    def to_dict(self) -> dict:
+        try:
+            items = json.loads(self.items_json or "[]")
+        except (TypeError, ValueError):
+            items = []
+
+        return {
+            "id": self.id,
+            "quote_request_id": self.quote_request_id,
+            "customer_id": self.customer_id,
+            "quote_number": self.quote_number,
+            "access_token": self.access_token,
+            "items": items,
+            "subtotal": float(self.subtotal or 0),
+            "tax_amount": float(self.tax_amount or 0),
+            "grand_total": float(self.grand_total or 0),
+            "valid_until": self.valid_until.isoformat() if self.valid_until else None,
+            "payment_terms": self.payment_terms,
+            "delivery_terms": self.delivery_terms,
+            "admin_notes": self.admin_notes,
+            "status": self.status,
+            "po_number": self.po_number,
+            "po_date": self.po_date.isoformat() if self.po_date else None,
+            "po_file_name": self.po_file_name,
+            "has_po_file": Boolean_has_file(self.po_file_path),
+            "client_remarks": self.client_remarks,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+def Boolean_has_file(path: str | None) -> bool:
+    return bool(path and path.strip())
 
 
 class ContactEnquiry(db.Model):

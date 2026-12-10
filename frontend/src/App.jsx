@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
+import AdminDashboard from "./pages/AdminDashboard";
 import BookDemo from "./pages/BookDemo";
 import BookNow from "./pages/BookNow";
 import BookService from "./pages/BookService";
@@ -10,6 +11,7 @@ import NotFound from "./pages/NotFound";
 import ProductDetails from "./pages/ProductDetails";
 import Products from "./pages/Products";
 import RequestQuote from "./pages/RequestQuote";
+import TechnicianDashboard from "./pages/TechnicianDashboard";
 import "./App.css";
 
 function App() {
@@ -34,10 +36,30 @@ function App() {
         }
       />
       <Route
-        path="/dashboard/services"
+        path="/dashboard/:section"
         element={
           <ProtectedRoute allowedRoles={["customer"]}>
             <CustomerDashboard />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Technician Field Portal */}
+      <Route
+        path="/technician"
+        element={
+          <ProtectedRoute allowedRoles={["technician"]}>
+            <TechnicianDashboard />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Admin Operations Desk */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <AdminDashboard />
           </ProtectedRoute>
         }
       />

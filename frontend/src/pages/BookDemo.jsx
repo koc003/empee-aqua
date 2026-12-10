@@ -258,9 +258,11 @@ function BookDemo() {
                 </div>
 
                 <p className="booking-notice">
-                  Your preferred date and time are requests, not confirmed
-                  appointments. Our team will contact you to finalize the
-                  schedule.
+                  <strong>Visit &amp; Demo Charge Notice:</strong> A minimum
+                  service/visit charge of <strong>₹300</strong> applies for
+                  local Hosur visits (charges vary for outstation locations).
+                  Preferred dates and times are requests — our team will call to
+                  confirm your slot.
                 </p>
 
                 <button

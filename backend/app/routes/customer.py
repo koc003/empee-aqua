@@ -3,9 +3,17 @@ from flask_jwt_extended import get_jwt_identity
 from sqlalchemy import or_
 
 from ..extensions import db
-from ..models import Booking, Customer, CustomerUnit, ServiceRequest, User
+from ..models import (
+    Booking,
+    Customer,
+    CustomerUnit,
+    QuoteRequest,
+    ServiceRequest,
+    User,
+)
 from ..utils.auth_decorators import role_required
-from .public import clean_str, generate_unique_ref, parse_iso_date
+from ..utils.ro_defaults import recalculate_unit_schedules
+from .public import clean_str, generate_unique_ref, normalize_phone, parse_iso_date
 
 customer_bp = Blueprint("customer", __name__, url_prefix="/api/customer")
 
@@ -62,7 +70,14 @@ def get_customer_dashboard():
             or_(Booking.customer_id == customer.id, Booking.phone == customer.phone)
         )
         .order_by(Booking.created_at.desc())
-        .limit(10)
+        .limit(20)
+        .all()
+    )
+
+    quote_requests = (
+        QuoteRequest.query.filter_by(phone=customer.phone)
+        .order_by(QuoteRequest.created_at.desc())
+        .limit(20)
         .all()
     )
 
@@ -71,9 +86,131 @@ def get_customer_dashboard():
             {
                 "user": user.to_dict(),
                 "customer": customer.to_dict(),
-                "units": [unit.to_dict() for unit in units],
+                "units": [unit.to_dict(include_components=True) for unit in units],
                 "service_requests": [serialize_customer_ticket(t) for t in tickets],
                 "bookings": [booking.to_dict() for booking in bookings],
+                "quote_requests": [
+                    q.to_dict(include_quotations=True) for q in quote_requests
+                ],
+            }
+        ),
+        200,
+    )
+
+
+@customer_bp.patch("/profile")
+@role_required("customer")
+def update_customer_profile():
+    user, customer = get_authenticated_customer()
+    if not user or not customer:
+        return jsonify({"error": "Customer profile not found."}), 404
+
+    data = request.get_json(silent=True) or {}
+
+    if "address" in data:
+        address = clean_str(data.get("address"))
+        if not address:
+            return jsonify({"error": "Address cannot be empty."}), 400
+        customer.address = address
+
+    if "city" in data:
+        city = clean_str(data.get("city"))
+        if not city:
+            return jsonify({"error": "City cannot be empty."}), 400
+        customer.city = city
+
+    if "alternate_phone" in data:
+        raw_alt = clean_str(data.get("alternate_phone"))
+        if not raw_alt:
+            customer.alternate_phone = None
+        else:
+            alt_phone = normalize_phone(raw_alt)
+            if not alt_phone:
+                return (
+                    jsonify({"error": "Alternate phone must be a valid 10-digit number."}),
+                    400,
+                )
+            customer.alternate_phone = alt_phone
+
+    if "email" in data:
+        email = clean_str(data.get("email")).lower() or None
+        if email and "@" not in email:
+            return jsonify({"error": "Please enter a valid email address."}), 400
+        customer.email = email
+
+    db.session.commit()
+
+    return (
+        jsonify(
+            {
+                "message": "Profile updated successfully.",
+                "customer": customer.to_dict(),
+            }
+        ),
+        200,
+    )
+
+
+@customer_bp.patch("/units/<int:unit_id>/preferences")
+@role_required("customer")
+def update_unit_preferences(unit_id: int):
+    user, customer = get_authenticated_customer()
+    if not user or not customer:
+        return jsonify({"error": "Customer profile not found."}), 404
+
+    unit = CustomerUnit.query.filter_by(id=unit_id, customer_id=customer.id).first()
+    if not unit:
+        return jsonify({"error": "RO unit not found on your account."}), 404
+
+    if unit.category != "domestic":
+        return (
+            jsonify(
+                {
+                    "error": "Household pre-filter settings apply only to domestic RO units."
+                }
+            ),
+            400,
+        )
+
+    data = request.get_json(silent=True) or {}
+
+    if "household_members" in data:
+        raw_members = data.get("household_members")
+        if raw_members in (None, ""):
+            unit.household_members = None
+        else:
+            try:
+                members = int(raw_members)
+                if members < 1 or members > 25:
+                    return (
+                        jsonify({"error": "Household members must be between 1 and 25."}),
+                        400,
+                    )
+                unit.household_members = members
+            except (TypeError, ValueError):
+                return jsonify({"error": "Household members must be a whole number."}), 400
+
+    if "pre_filter_type" in data:
+        pf_type = clean_str(data.get("pre_filter_type")).lower()
+        if pf_type not in {"normal_spun", "yarn_special"}:
+            return (
+                jsonify(
+                    {
+                        "error": "Pre-filter type must be 'normal_spun' or 'yarn_special'."
+                    }
+                ),
+                400,
+            )
+        unit.pre_filter_type = pf_type
+
+    recalculate_unit_schedules(unit)
+    db.session.commit()
+
+    return (
+        jsonify(
+            {
+                "message": "Pre-filter schedule updated.",
+                "unit": unit.to_dict(include_components=True),
             }
         ),
         200,

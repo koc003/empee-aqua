@@ -1,7 +1,12 @@
 from datetime import date, timedelta
 from app import create_app
 from app.extensions import db
-from app.models import Customer, CustomerUnit, User
+from app.models import Customer, CustomerUnit, UnitComponent, User
+from app.utils.ro_defaults import (
+    add_months,
+    build_default_domestic_components,
+    recalculate_unit_schedules,
+)
 
 app = create_app()
 
@@ -30,15 +35,16 @@ def seed_database():
             tech.set_password("tech1234")
             db.session.add(tech)
 
-        # 3. Existing Register Customer (No online User row yet — tests legacy ID + OTP onboarding!)
-        if not Customer.query.filter_by(customer_number="1042").first():
+        # 3. Existing Register Customer (#1042)
+        legacy_customer = Customer.query.filter_by(customer_number="1042").first()
+        if not legacy_customer:
             legacy_customer = Customer(
                 customer_number="1042",
                 full_name="Ramesh Kumar",
                 phone="9876543210",
                 email="ramesh.kumar@example.com",
                 address="12 Gandhi Street, RS Puram",
-                city="Coimbatore",
+                city="Hosur",
                 notes="Legacy register customer seeded for testing.",
             )
             db.session.add(legacy_customer)
@@ -56,23 +62,52 @@ def seed_database():
             db.session.add(old_unit)
             db.session.flush()
 
+            install_dt = date.today() - timedelta(days=100)
             active_unit = CustomerUnit(
                 customer_id=legacy_customer.id,
                 category="domestic",
                 brand="Empee Aqua",
                 model_name="Home RO - Model 01",
                 serial_number="EA-DOM-1042-02",
-                install_date=date.today() - timedelta(days=180),
-                warranty_end=date.today() + timedelta(days=185),
+                install_date=install_dt,
+                warranty_end=add_months(install_dt, 12),
                 amc_status="active",
-                amc_expiry=date.today() + timedelta(days=185),
+                amc_expiry=add_months(install_dt, 12),
+                household_members=4,
+                pre_filter_type="normal_spun",
+                pre_filter_last_changed=install_dt,
                 status="active",
                 replaced_unit_id=old_unit.id,
             )
             db.session.add(active_unit)
+            db.session.flush()
+        else:
+            active_unit = (
+                CustomerUnit.query.filter_by(
+                    customer_id=legacy_customer.id, status="active"
+                )
+                .order_by(CustomerUnit.id.desc())
+                .first()
+            )
+
+        # Backfill Empee Aqua default components on the active domestic unit if missing
+        if active_unit and len(active_unit.components) == 0:
+            base_install = active_unit.install_date or (date.today() - timedelta(days=100))
+            active_unit.household_members = active_unit.household_members or 4
+            active_unit.pre_filter_type = active_unit.pre_filter_type or "normal_spun"
+            active_unit.pre_filter_last_changed = (
+                active_unit.pre_filter_last_changed or base_install
+            )
+
+            for row in build_default_domestic_components(active_unit, base_install):
+                db.session.add(UnitComponent(unit_id=active_unit.id, **row))
+
+            db.session.flush()
+            db.session.refresh(active_unit)
+            recalculate_unit_schedules(active_unit)
 
         db.session.commit()
-        print("Seeded Admin, Technician, and Legacy Register Customer (#1042) successfully.")
+        print("Seeded accounts and backfilled default component warranties successfully.")
 
 
 if __name__ == "__main__":
