@@ -12,7 +12,7 @@ import {
 
 import { domesticProducts } from "../data/domesticProducts";
 import { businessInfo } from "../data/businessInfo";
-import { apiPost } from "../api/client";
+import { apiGet, apiPost } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -47,6 +47,20 @@ function BookNow() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+  }, []);
+
+  const [activeEmiOffers, setActiveEmiOffers] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiGet("/api/emi-offers/active")
+      .then((res) => {
+        if (!cancelled) setActiveEmiOffers(res.emi_offers || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const [upgradeContext] = useState(() => readUpgradeContext());
@@ -96,6 +110,10 @@ function BookNow() {
     (product) => String(product.id) === formData.productId
   );
 
+  const activeEmiForSelected = activeEmiOffers.find(
+    (offer) => String(offer.product_id) === String(formData.productId)
+  );
+
   const hasSelectedPrice =
     selectedProduct && typeof selectedProduct.price === "number";
 
@@ -105,10 +123,21 @@ function BookNow() {
     const { name, value, type, checked } = event.target;
     setSubmitError("");
 
-    setFormData((previousData) => ({
-      ...previousData,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+    setFormData((previousData) => {
+      const next = {
+        ...previousData,
+        [name]: type === "checkbox" ? checked : value,
+      };
+      if (name === "productId" && previousData.paymentPreference === "seasonal_emi") {
+        const stillHasOffer = activeEmiOffers.some(
+          (offer) => String(offer.product_id) === String(value)
+        );
+        if (!stillHasOffer) {
+          next.paymentPreference = "pay_on_installation";
+        }
+      }
+      return next;
+    });
   }
 
   async function handleSubmit(event) {
@@ -466,6 +495,22 @@ function BookNow() {
                       <option value="online_after_confirmation">
                         Online Payment after Order Confirmation
                       </option>
+                      <option value="pay_on_installation">
+                        Pay on Installation (UPI / Cash)
+                      </option>
+                      <option value="online_after_confirmation">
+                        Online Payment after Order Confirmation
+                      </option>
+                      {activeEmiForSelected && (
+                        <option value="seasonal_emi">
+                          {activeEmiForSelected.season_label} — 0% Interest (Up
+                          to {activeEmiForSelected.max_months} months
+                          {activeEmiForSelected.min_down_payment
+                            ? `, min ₹${activeEmiForSelected.min_down_payment.toLocaleString("en-IN")} down`
+                            : ""}
+                          )
+                        </option>
+                      )}
                     </select>
                   </div>
 

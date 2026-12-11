@@ -561,3 +561,331 @@
     padding: 18px 16px;
   }
 }
+
+.ad-panel-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #627d98;
+}
+
+.ad-cust-link-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e8f4ff;
+  color: #0877c9;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ad-cust-link-pill:hover {
+  background: #0877c9;
+  color: #ffffff;
+}
+
+.ad-clickable-card {
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.ad-clickable-card:hover {
+  border-color: #0877c9;
+  box-shadow: 0 8px 22px rgba(8, 119, 201, 0.08);
+  transform: translateY(-1px);
+}
+
+.ad-open-dossier-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0877c9;
+}
+
+/* Full Expanded Quote / Demo Brief */
+
+.ad-quote-expanded {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e6eff6;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ad-quote-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #f4f9fe;
+}
+
+.ad-quote-grid dt {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #627d98;
+}
+
+.ad-quote-grid dd {
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #102a43;
+}
+
+.ad-quote-full {
+  grid-column: 1 / -1;
+}
+
+.ad-linked-quotes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: #102a43;
+}
+
+.ad-linked-quote-row {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #dce8f2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .ad-quote-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Top-level Work Desk vs Payments Switcher */
+
+.ad-workspace-switch {
+  display: inline-flex;
+  padding: 5px;
+  border-radius: 12px;
+  background: #edf4fa;
+  border: 1px solid #d7e5f0;
+  gap: 5px;
+}
+
+.ad-ws-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #486581;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.ad-ws-btn.active {
+  background: #0877c9;
+  color: #ffffff;
+}
+
+.ad-kind-bar {
+  margin-top: 8px;
+}
+
+/* Payments & EMI Hub */
+
+.ad-payments-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ad-pay-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ad-pay-subtabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ad-pay-action-row {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e6eff6;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.ad-pay-action-row input,
+.ad-pay-action-row select {
+  padding: 8px 11px;
+  border: 1px solid #d5e2ec;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: #102a43;
+  background: #ffffff;
+}
+
+.ad-emi-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  color: #486581;
+}
+
+.ad-emi-bal strong {
+  color: #b45309;
+}
+
+.ad-table-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+}
+
+.ad-emi-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ad-emi-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #627d98;
+  border-bottom: 1px solid #dce8f2;
+}
+
+.ad-emi-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #edf3f8;
+  color: #102a43;
+}
+
+.ad-inst-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ad-tiny-select,
+.ad-mini-cell-input {
+  padding: 5px 8px;
+  border: 1px solid #cdddec;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  color: #102a43;
+  background: #ffffff;
+}
+
+.ad-tiny-btn,
+.ad-tiny-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ad-tiny-btn {
+  border: 1px solid #d7e5f0;
+  background: #ffffff;
+  color: #334e68;
+}
+
+.ad-tiny-btn-primary {
+  border: 1px solid #0877c9;
+  background: #0877c9;
+  color: #ffffff;
+}
+
+.ad-paid-on {
+  font-size: 12px;
+  color: #627d98;
+}
+
+/* Seasonal Offers List */
+
+.ad-offers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ad-offer-row {
+  padding: 14px 16px;
+  border-radius: 11px;
+  border: 1px solid #dce8f2;
+  background: #fcfdff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ad-offer-info small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #627d98;
+}
+
+.ad-offer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ad-offer-controls input {
+  padding: 7px 10px;
+  border: 1px solid #d5e2ec;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12.5px;
+  color: #102a43;
+}
+
+.ad-offer-months {
+  width: 78px;
+}
+
+.ad-offer-dp {
+  width: 115px;
+}
+
+@media (max-width: 900px) {
+  .ad-pay-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

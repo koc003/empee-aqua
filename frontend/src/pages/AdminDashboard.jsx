@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import {
+  ArrowRight,
+  Briefcase,
   Building2,
   Calendar,
   CheckCircle,
+  ChevronDown,
+  ChevronUp,
+  CreditCard,
   Droplets,
   Factory,
   FileText,
@@ -21,9 +27,19 @@ import {
 
 import { apiGet, apiPatch, apiPost } from "../api/client";
 import { servicesList } from "../data/servicesData";
-import Navbar from "../components/Navbar";
+import PortalNavbar from "../components/PortalNavbar";
+import AdminPaymentsHub from "../components/admin/AdminPaymentsHub";
 import Footer from "../components/Footer";
 import "./AdminDashboard.css";
+
+const ADMIN_SECTIONS = {
+  tickets: "/admin/tickets",
+  bookings: "/admin/bookings",
+  quotes: "/admin/quotes",
+  enquiries: "/admin/enquiries",
+  customers: "/admin/customers",
+  payments: "/admin/payments",
+};
 
 const TICKET_STATUSES = [
   "pending",
@@ -34,7 +50,14 @@ const TICKET_STATUSES = [
 ];
 
 const BOOKING_STATUSES = ["pending", "confirmed", "installed", "cancelled"];
-const QUOTE_STATUSES = ["new", "contacted", "quoted", "converted", "closed"];
+const QUOTE_STATUSES = [
+  "new",
+  "contacted",
+  "quoted",
+  "po_received",
+  "converted",
+  "closed",
+];
 const CONTACT_STATUSES = ["unread", "replied", "resolved"];
 
 function formatDate(isoString) {
@@ -106,10 +129,15 @@ function AdminTicketCard({ ticket, technicians, onSave }) {
               {ticket.unit_category === "commercial" ? "Commercial" : "Domestic"}
             </span>
             {ticket.is_guest && <span className="ad-tag-muted">Guest</span>}
-            {ticket.customer_number && (
-              <span className="ad-tag-muted">
-                Cust #{ticket.customer_number}
-              </span>
+            {ticket.customer_id && (
+              <Link
+                to={`/admin/customers/${ticket.customer_id}`}
+                className="ad-cust-link-pill"
+              >
+                {ticket.customer_number
+                  ? `Cust #${ticket.customer_number}`
+                  : "View Customer"}
+              </Link>
             )}
           </div>
           <h3>
@@ -193,7 +221,7 @@ function AdminTicketCard({ ticket, technicians, onSave }) {
               type="number"
               min="0"
               step="0.01"
-              placeholder="e.g., 650"
+              placeholder="Min ₹300 (Hosur)"
               value={serviceCharge}
               onChange={(e) => setServiceCharge(e.target.value)}
             />
@@ -214,7 +242,7 @@ function AdminTicketCard({ ticket, technicians, onSave }) {
           <input
             type="text"
             className="ad-notes-input"
-            placeholder="Internal / technician notes (TDS reading, follow-up...)"
+            placeholder="Internal / technician notes (TDS reading, algae check...)"
             value={techNotes}
             onChange={(e) => setTechNotes(e.target.value)}
           />
@@ -252,22 +280,27 @@ function AdminTicketCard({ ticket, technicians, onSave }) {
     </article>
   );
 }
-
-function AdminBookingCard({ booking, onSave }) {
+function AdminBookingCard({ booking, technicians, onSave }) {
+  const [assignedTechId, setAssignedTechId] = useState(
+    booking.assigned_technician_id ? String(booking.assigned_technician_id) : ""
+  );
   const [status, setStatus] = useState(booking.status);
   const [quotedPrice, setQuotedPrice] = useState(
     booking.quoted_price !== null && booking.quoted_price !== undefined
       ? String(booking.quoted_price)
       : ""
   );
+  const [techNotes, setTechNotes] = useState(booking.technician_notes || "");
   const [saving, setSaving] = useState(false);
 
   async function handleUpdate(registerUnit = false) {
     setSaving(true);
     try {
       await onSave(booking.id, {
+        assigned_technician_id: assignedTechId || null,
         status: registerUnit ? "installed" : status,
         quoted_price: quotedPrice === "" ? null : quotedPrice,
+        technician_notes: techNotes,
         register_unit: registerUnit,
       });
       if (registerUnit) setStatus("installed");
@@ -287,6 +320,19 @@ function AdminBookingCard({ booking, onSave }) {
                 <RefreshCw size={12} aria-hidden="true" />
                 Old RO Exchange
               </span>
+            )}
+            {booking.payment_preference === "seasonal_emi" && (
+              <span className="ad-cat-pill ad-cat-domestic">
+                Requested 0% EMI
+              </span>
+            )}
+            {booking.customer_id && (
+              <Link
+                to={`/admin/customers/${booking.customer_id}`}
+                className="ad-cust-link-pill"
+              >
+                View Customer Profile
+              </Link>
             )}
           </div>
           <h3>{booking.product_name}</h3>
@@ -315,6 +361,12 @@ function AdminBookingCard({ booking, onSave }) {
           Slot: {formatDate(booking.preferred_date)}
           {booking.preferred_time ? ` • ${booking.preferred_time}` : ""}
         </span>
+        {booking.assigned_technician_name && (
+          <span>
+            <Wrench size={13} aria-hidden="true" />
+            Tech: {booking.assigned_technician_name}
+          </span>
+        )}
       </div>
 
       {(booking.old_ro_details || booking.notes) && (
@@ -326,65 +378,311 @@ function AdminBookingCard({ booking, onSave }) {
           )}
           {booking.notes && (
             <span>
-              <strong>Notes:</strong> {booking.notes}
+              <strong>Customer Notes:</strong> {booking.notes}
             </span>
           )}
         </div>
       )}
 
-      <div className="ad-controls-bottom ad-booking-controls">
-        <div className="ad-inline-fields">
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            {BOOKING_STATUSES.map((st) => (
-              <option key={st} value={st}>
-                {st}
-              </option>
-            ))}
-          </select>
+      <div className="ad-controls-form">
+        <div className="ad-controls-grid">
+          <div className="ad-field">
+            <label>Assign Technician</label>
+            <select
+              value={assignedTechId}
+              onChange={(e) => {
+                const nextTech = e.target.value;
+                setAssignedTechId(nextTech);
+                if (nextTech && status === "pending") {
+                  setStatus("confirmed");
+                }
+              }}
+            >
+              <option value="">Unassigned</option>
+              {technicians.map((tech) => (
+                <option key={tech.id} value={String(tech.id)}>
+                  {tech.full_name} ({tech.phone})
+                </option>
+              ))}
+            </select>
+          </div>
 
-          <input
-            type="number"
-            min="0"
-            placeholder="Final Price (₹)"
-            value={quotedPrice}
-            onChange={(e) => setQuotedPrice(e.target.value)}
-          />
+          <div className="ad-field">
+            <label>Booking Status</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              {BOOKING_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="ad-field">
+            <label>Final Price (₹)</label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="e.g., 12500"
+              value={quotedPrice}
+              onChange={(e) => setQuotedPrice(e.target.value)}
+            />
+          </div>
+
+          <div className="ad-field">
+            <label>Technician Notes / Remarks</label>
+            <input
+              type="text"
+              placeholder="Plumbing, stand, TDS reading, remarks..."
+              value={techNotes}
+              onChange={(e) => setTechNotes(e.target.value)}
+            />
+          </div>
         </div>
 
-        <div className="ad-action-pair">
-          <button
-            type="button"
-            className="ad-secondary-btn"
-            disabled={saving}
-            onClick={() => handleUpdate(false)}
-          >
-            {saving ? "Saving..." : "Save Status"}
-          </button>
-
-          {booking.status !== "installed" && (
+        <div className="ad-controls-bottom">
+          <div />
+          <div className="ad-action-pair">
             <button
               type="button"
-              className="ad-save-btn"
+              className="ad-secondary-btn"
               disabled={saving}
-              onClick={() => handleUpdate(true)}
+              onClick={() => handleUpdate(false)}
             >
-              <CheckCircle size={14} aria-hidden="true" />
-              Mark Installed &amp; Register Unit
+              {saving ? "Saving..." : "Save Booking"}
             </button>
-          )}
+
+            {booking.status !== "installed" && (
+              <button
+                type="button"
+                className="ad-save-btn"
+                disabled={saving}
+                onClick={() => handleUpdate(true)}
+              >
+                <CheckCircle size={14} aria-hidden="true" />
+                Mark Installed &amp; Register Unit
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </article>
   );
 }
 
+function AdminQuoteCard({ quote, onStatusChange }) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <article className="ad-item-card">
+      <div className="ad-item-top">
+        <div>
+          <div className="ad-badges-inline">
+            <span className="ad-ref">{quote.reference_code}</span>
+            <span
+              className={`ad-cat-pill ${
+                quote.customer_type === "commercial"
+                  ? "ad-cat-commercial"
+                  : "ad-cat-domestic"
+              }`}
+            >
+              {quote.customer_type} {quote.request_kind}
+            </span>
+            <span className={`ad-pill ad-pill-${quote.status}`}>
+              {quote.status.replace("_", " ")}
+            </span>
+          </div>
+          <h3>
+            {quote.company_name ? `${quote.company_name} — ` : ""}
+            {quote.product_name || "Custom Water Treatment"}
+          </h3>
+        </div>
+
+        <div className="ad-badges-inline">
+          <select
+            className="ad-compact-select"
+            value={quote.status}
+            onChange={(e) => onStatusChange(quote.id, e.target.value)}
+          >
+            {QUOTE_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {st.replace("_", " ")}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className="ad-secondary-btn"
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            {expanded ? (
+              <>
+                Hide Brief <ChevronUp size={14} aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                View Full Brief <ChevronDown size={14} aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="ad-meta-row">
+        <span>
+          <Users size={13} aria-hidden="true" />
+          {quote.full_name}
+        </span>
+        <a href={`tel:${quote.phone}`} className="ad-phone-link">
+          <Phone size={13} aria-hidden="true" />
+          {quote.phone}
+        </a>
+        <span>
+          <MapPin size={13} aria-hidden="true" />
+          {quote.city}
+        </span>
+        {quote.required_lph && (
+          <span>
+            <Building2 size={13} aria-hidden="true" />
+            Capacity: {quote.required_lph}
+          </span>
+        )}
+        <span>Submitted: {formatDate(quote.created_at)}</span>
+      </div>
+
+      {expanded && (
+        <div className="ad-quote-expanded">
+          <dl className="ad-quote-grid">
+            <div>
+              <dt>Contact Person</dt>
+              <dd>{quote.full_name}</dd>
+            </div>
+            <div>
+              <dt>Mobile</dt>
+              <dd>{quote.phone}</dd>
+            </div>
+            {quote.email && (
+              <div>
+                <dt>Email</dt>
+                <dd>{quote.email}</dd>
+              </div>
+            )}
+            {quote.company_name && (
+              <div>
+                <dt>Organization / Company</dt>
+                <dd>{quote.company_name}</dd>
+              </div>
+            )}
+            {quote.gstin && (
+              <div>
+                <dt>GSTIN</dt>
+                <dd>{quote.gstin}</dd>
+              </div>
+            )}
+            <div>
+              <dt>City / Area</dt>
+              <dd>{quote.city}</dd>
+            </div>
+            {quote.address && (
+              <div className="ad-quote-full">
+                <dt>Site / Installation Address</dt>
+                <dd>{quote.address}</dd>
+              </div>
+            )}
+            {quote.water_source && (
+              <div>
+                <dt>Raw Water Source</dt>
+                <dd>{quote.water_source}</dd>
+              </div>
+            )}
+            {quote.approx_tds && (
+              <div>
+                <dt>Approximate Input TDS</dt>
+                <dd>{quote.approx_tds} ppm</dd>
+              </div>
+            )}
+            {quote.required_lph && (
+              <div>
+                <dt>Required Output Capacity</dt>
+                <dd>{quote.required_lph}</dd>
+              </div>
+            )}
+            {quote.preferred_date && (
+              <div>
+                <dt>Preferred Demo Slot</dt>
+                <dd>
+                  {formatDate(quote.preferred_date)}{" "}
+                  {quote.preferred_time ? `• ${quote.preferred_time}` : ""}
+                </dd>
+              </div>
+            )}
+            {quote.site_area && (
+              <div>
+                <dt>Site Area</dt>
+                <dd>{quote.site_area}</dd>
+              </div>
+            )}
+            {quote.budget_range && (
+              <div>
+                <dt>Budget Range</dt>
+                <dd>{quote.budget_range}</dd>
+              </div>
+            )}
+            {quote.notes && (
+              <div className="ad-quote-full">
+                <dt>Additional Requirements / Notes</dt>
+                <dd>{quote.notes}</dd>
+              </div>
+            )}
+          </dl>
+
+          {quote.quotations?.length > 0 && (
+            <div className="ad-linked-quotes">
+              <strong>Official Quotations &amp; POs:</strong>
+              {quote.quotations.map((oq) => (
+                <div key={oq.id} className="ad-linked-quote-row">
+                  <span>
+                    {oq.quote_number} • ₹
+                    {Number(oq.grand_total).toLocaleString("en-IN")} •{" "}
+                    {oq.status.replace("_", " ")}
+                    {oq.po_number ? ` • PO #${oq.po_number}` : ""}
+                  </span>
+                  <Link
+                    to={`/quote/${oq.access_token}`}
+                    className="ad-cust-link-pill"
+                  >
+                    Open Quote / PO
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
 function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState("tickets");
+  const { section } = useParams();
+  const navigate = useNavigate();
+
+  const isInvalidSection = Boolean(section && !ADMIN_SECTIONS[section]);
+  const activeTab = section && ADMIN_SECTIONS[section] ? section : "tickets";
+  const isPaymentsWorkspace = activeTab === "payments";
+
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [feedbackBanner, setFeedbackBanner] = useState("");
+
+  // Per-tab status filters
   const [ticketStatusFilter, setTicketStatusFilter] = useState("all");
+  const [bookingStatusFilter, setBookingStatusFilter] = useState("all");
+  const [quoteStatusFilter, setQuoteStatusFilter] = useState("all");
+  const [quoteKindFilter, setQuoteKindFilter] = useState("all");
 
   // Customer Register states
   const [customerQuery, setCustomerQuery] = useState("");
@@ -400,25 +698,14 @@ function AdminDashboard() {
     notes: "",
   });
 
-  // Add RO Unit to Customer state
-  const [addingUnitForId, setAddingUnitForId] = useState(null);
-  const [newUnit, setNewUnit] = useState({
-    category: "domestic",
-    brand: "Empee Aqua",
-    model_name: "",
-    serial_number: "",
-    installation_address: "",
-    install_date: new Date().toLocaleDateString("en-CA"),
-    warranty_end: "",
-    amc_status: "none",
-    amc_expiry: "",
-    replaced_unit_id: "",
-  });
-
-  async function refreshOverview() {
+  const refreshOverview = useCallback(async () => {
     const data = await apiGet("/api/admin/overview");
     setOverview(data);
-  }
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -440,10 +727,19 @@ function AdminDashboard() {
     };
   }, []);
 
-  function flashSuccess(message) {
+  const flashSuccess = useCallback((message) => {
     setErrorMessage("");
     setFeedbackBanner(message);
     setTimeout(() => setFeedbackBanner(""), 4000);
+  }, []);
+
+  if (isInvalidSection) {
+    return <Navigate to="/admin/tickets" replace />;
+  }
+
+  function goToTab(tabId) {
+    const target = ADMIN_SECTIONS[tabId] || "/admin/tickets";
+    navigate(target);
   }
 
   async function handleSaveTicket(ticketId, payload) {
@@ -462,7 +758,7 @@ function AdminDashboard() {
       await refreshOverview();
       flashSuccess(
         res.registered_unit
-          ? "Booking marked installed and new RO unit registered on customer profile."
+          ? "Booking marked installed and new RO unit (with default spare warranties & 1-yr AMC) registered."
           : "Booking updated."
       );
     } catch (error) {
@@ -531,34 +827,6 @@ function AdminDashboard() {
     }
   }
 
-  async function handleAddUnit(event, customerId) {
-    event.preventDefault();
-    setErrorMessage("");
-    try {
-      await apiPost(`/api/admin/customers/${customerId}/units`, {
-        ...newUnit,
-        replaced_unit_id: newUnit.replaced_unit_id || null,
-      });
-      setAddingUnitForId(null);
-      setNewUnit({
-        category: "domestic",
-        brand: "Empee Aqua",
-        model_name: "",
-        serial_number: "",
-        installation_address: "",
-        install_date: new Date().toLocaleDateString("en-CA"),
-        warranty_end: "",
-        amc_status: "none",
-        amc_expiry: "",
-        replaced_unit_id: "",
-      });
-      await refreshOverview();
-      flashSuccess("RO unit linked to customer profile.");
-    } catch (error) {
-      setErrorMessage(error.message);
-    }
-  }
-
   const stats = overview?.stats || {};
   const technicians = overview?.technicians || [];
   const tickets = overview?.service_requests || [];
@@ -571,9 +839,64 @@ function AdminDashboard() {
     ticketStatusFilter === "all" ? true : t.status === ticketStatusFilter
   );
 
+  const filteredBookings = bookings.filter((b) =>
+    bookingStatusFilter === "all" ? true : b.status === bookingStatusFilter
+  );
+
+  const filteredQuotes = quotes.filter((q) => {
+    const statusOk =
+      quoteStatusFilter === "all" ? true : q.status === quoteStatusFilter;
+    const kindOk =
+      quoteKindFilter === "all" ? true : q.request_kind === quoteKindFilter;
+    return statusOk && kindOk;
+  });
+
+  const portalNavItems = [
+    {
+      id: "tickets",
+      label: "Service Tickets",
+      icon: Wrench,
+      badge: stats.open_tickets || 0,
+    },
+    {
+      id: "bookings",
+      label: "Bookings & Upgrades",
+      icon: Package,
+      badge: stats.pending_bookings || 0,
+    },
+    {
+      id: "quotes",
+      label: "Quotes & Demos",
+      icon: FileText,
+      badge: stats.new_quotes || 0,
+    },
+    {
+      id: "enquiries",
+      label: "Contact Enquiries",
+      icon: Mail,
+      badge: stats.unread_enquiries || 0,
+    },
+    {
+      id: "customers",
+      label: "Customer Register",
+      icon: Users,
+      badge: stats.total_customers || 0,
+    },
+    {
+      id: "payments",
+      label: "Payments & 0% EMIs",
+      icon: CreditCard,
+    },
+  ];
+
   return (
     <>
-      <Navbar />
+      <PortalNavbar
+        portalLabel="Admin Desk"
+        navItems={portalNavItems}
+        activeSection={activeTab}
+        onSelectSection={goToTab}
+      />
 
       <main className="ad-page">
         <div className="ad-container">
@@ -585,19 +908,34 @@ function AdminDashboard() {
               </div>
               <h1>Admin Control Center</h1>
               <p>
-                Assign technicians, manage bookings &amp; upgrades, review
-                commercial quotes, and maintain your customer RO register.
+                Switch between daily operations under Work Desk and pending
+                collections, 0% EMIs &amp; seasonal offers under Payments.
               </p>
             </div>
 
-            <button
-              type="button"
-              className="ad-secondary-btn"
-              onClick={() => refreshOverview()}
-            >
-              <RefreshCw size={15} aria-hidden="true" />
-              Refresh Live Data
-            </button>
+            <div className="ad-workspace-switch" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isPaymentsWorkspace}
+                className={`ad-ws-btn ${!isPaymentsWorkspace ? "active" : ""}`}
+                onClick={() => goToTab("tickets")}
+              >
+                <Briefcase size={15} aria-hidden="true" />
+                Work Desk
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isPaymentsWorkspace}
+                className={`ad-ws-btn ${isPaymentsWorkspace ? "active" : ""}`}
+                onClick={() => goToTab("payments")}
+              >
+                <CreditCard size={15} aria-hidden="true" />
+                Payments &amp; EMIs
+              </button>
+            </div>
           </section>
 
           {errorMessage && (
@@ -615,6 +953,12 @@ function AdminDashboard() {
 
           {loading ? (
             <div className="ad-state-card">Loading operations desk...</div>
+          ) : isPaymentsWorkspace ? (
+            <AdminPaymentsHub
+              onNotify={flashSuccess}
+              onError={setErrorMessage}
+              onParentRefresh={refreshOverview}
+            />
           ) : (
             <>
               {/* KPI Metrics Bar */}
@@ -650,12 +994,12 @@ function AdminDashboard() {
                 </div>
               </section>
 
-              {/* Workspace Tabs */}
-              <nav className="ad-tabs" aria-label="Admin sections">
+              {/* Work Desk Sub-Tabs */}
+              <nav className="ad-tabs" aria-label="Work Desk sections">
                 <button
                   type="button"
                   className={`ad-tab ${activeTab === "tickets" ? "active" : ""}`}
-                  onClick={() => setActiveTab("tickets")}
+                  onClick={() => goToTab("tickets")}
                 >
                   <Wrench size={15} aria-hidden="true" />
                   Service Tickets ({tickets.length})
@@ -663,7 +1007,7 @@ function AdminDashboard() {
                 <button
                   type="button"
                   className={`ad-tab ${activeTab === "bookings" ? "active" : ""}`}
-                  onClick={() => setActiveTab("bookings")}
+                  onClick={() => goToTab("bookings")}
                 >
                   <Package size={15} aria-hidden="true" />
                   Bookings ({bookings.length})
@@ -671,7 +1015,7 @@ function AdminDashboard() {
                 <button
                   type="button"
                   className={`ad-tab ${activeTab === "quotes" ? "active" : ""}`}
-                  onClick={() => setActiveTab("quotes")}
+                  onClick={() => goToTab("quotes")}
                 >
                   <FileText size={15} aria-hidden="true" />
                   Quotes &amp; Demos ({quotes.length})
@@ -679,7 +1023,7 @@ function AdminDashboard() {
                 <button
                   type="button"
                   className={`ad-tab ${activeTab === "enquiries" ? "active" : ""}`}
-                  onClick={() => setActiveTab("enquiries")}
+                  onClick={() => goToTab("enquiries")}
                 >
                   <Mail size={15} aria-hidden="true" />
                   Contact ({enquiries.length})
@@ -687,7 +1031,7 @@ function AdminDashboard() {
                 <button
                   type="button"
                   className={`ad-tab ${activeTab === "customers" ? "active" : ""}`}
-                  onClick={() => setActiveTab("customers")}
+                  onClick={() => goToTab("customers")}
                 >
                   <Users size={15} aria-hidden="true" />
                   Customer Register ({customers.length})
@@ -734,21 +1078,38 @@ function AdminDashboard() {
                 </section>
               )}
 
-              {/* TAB 2: Bookings */}
+              {/* TAB 2: Bookings (With Matching Status Filters) */}
               {activeTab === "bookings" && (
                 <section className="ad-panel">
                   <div className="ad-panel-head">
                     <h2>Domestic RO Bookings &amp; Upgrades</h2>
+                    <div className="ad-filter-bar">
+                      {["all", ...BOOKING_STATUSES].map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          className={`ad-filter-chip ${
+                            bookingStatusFilter === st ? "active" : ""
+                          }`}
+                          onClick={() => setBookingStatusFilter(st)}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  {bookings.length === 0 ? (
-                    <div className="ad-empty">No bookings recorded yet.</div>
+                  {filteredBookings.length === 0 ? (
+                    <div className="ad-empty">
+                      No bookings match this filter.
+                    </div>
                   ) : (
                     <div className="ad-stack">
-                      {bookings.map((booking) => (
+                      {filteredBookings.map((booking) => (
                         <AdminBookingCard
                           key={`${booking.id}-${booking.status}-${booking.quoted_price}`}
                           booking={booking}
+                          technicians={technicians}
                           onSave={handleSaveBooking}
                         />
                       ))}
@@ -757,88 +1118,60 @@ function AdminDashboard() {
                 </section>
               )}
 
-              {/* TAB 3: Quotes & Demos */}
+              {/* TAB 3: Quotes & Demos (With Status + Kind Filters) */}
               {activeTab === "quotes" && (
                 <section className="ad-panel">
                   <div className="ad-panel-head">
-                    <h2>Quotation &amp; Demo Requests</h2>
+                    <div>
+                      <h2>Quotation &amp; Demo Requests</h2>
+                      <div className="ad-filter-bar ad-kind-bar">
+                        {[
+                          { id: "all", label: "All Types" },
+                          { id: "quote", label: "Quotes Only" },
+                          { id: "demo", label: "Demos Only" },
+                        ].map((k) => (
+                          <button
+                            key={k.id}
+                            type="button"
+                            className={`ad-filter-chip ${
+                              quoteKindFilter === k.id ? "active" : ""
+                            }`}
+                            onClick={() => setQuoteKindFilter(k.id)}
+                          >
+                            {k.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="ad-filter-bar">
+                      {["all", ...QUOTE_STATUSES].map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          className={`ad-filter-chip ${
+                            quoteStatusFilter === st ? "active" : ""
+                          }`}
+                          onClick={() => setQuoteStatusFilter(st)}
+                        >
+                          {st.replace("_", " ")}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  {quotes.length === 0 ? (
+                  {filteredQuotes.length === 0 ? (
                     <div className="ad-empty">
-                      No quotation or demo requests yet.
+                      No quotation or demo requests match this filter.
                     </div>
                   ) : (
                     <div className="ad-stack">
-                      {quotes.map((quote) => (
-                        <article key={quote.id} className="ad-item-card">
-                          <div className="ad-item-top">
-                            <div>
-                              <div className="ad-badges-inline">
-                                <span className="ad-ref">
-                                  {quote.reference_code}
-                                </span>
-                                <span
-                                  className={`ad-cat-pill ${
-                                    quote.customer_type === "commercial"
-                                      ? "ad-cat-commercial"
-                                      : "ad-cat-domestic"
-                                  }`}
-                                >
-                                  {quote.customer_type} {quote.request_kind}
-                                </span>
-                              </div>
-                              <h3>
-                                {quote.company_name
-                                  ? `${quote.company_name} — `
-                                  : ""}
-                                {quote.product_name || "Custom Water Treatment"}
-                              </h3>
-                            </div>
-
-                            <select
-                              className="ad-compact-select"
-                              value={quote.status}
-                              onChange={(e) =>
-                                handleQuoteStatus(quote.id, e.target.value)
-                              }
-                            >
-                              {QUOTE_STATUSES.map((st) => (
-                                <option key={st} value={st}>
-                                  {st}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="ad-meta-row">
-                            <span>
-                              <Users size={13} aria-hidden="true" />
-                              {quote.full_name}
-                            </span>
-                            <a
-                              href={`tel:${quote.phone}`}
-                              className="ad-phone-link"
-                            >
-                              <Phone size={13} aria-hidden="true" />
-                              {quote.phone}
-                            </a>
-                            <span>
-                              <MapPin size={13} aria-hidden="true" />
-                              {quote.city}
-                            </span>
-                            {quote.required_lph && (
-                              <span>
-                                <Building2 size={13} aria-hidden="true" />
-                                Capacity: {quote.required_lph}
-                              </span>
-                            )}
-                            {quote.approx_tds && (
-                              <span>Input TDS: {quote.approx_tds} ppm</span>
-                            )}
-                            {quote.gstin && <span>GSTIN: {quote.gstin}</span>}
-                          </div>
-                        </article>
+                      {filteredQuotes.map((quote) => (
+                        <AdminQuoteCard
+                          key={`${quote.id}-${quote.status}`}
+                          quote={quote}
+                          onStatusChange={handleQuoteStatus}
+                        />
                       ))}
                     </div>
                   )}
@@ -899,11 +1232,18 @@ function AdminDashboard() {
                 </section>
               )}
 
-              {/* TAB 5: Customer Register */}
+              {/* TAB 5: Clickable Customer Register */}
               {activeTab === "customers" && (
                 <section className="ad-panel">
                   <div className="ad-panel-head">
-                    <h2>Customer &amp; RO Unit Register</h2>
+                    <div>
+                      <h2>Customer &amp; RO Unit Register</h2>
+                      <p className="ad-panel-sub">
+                        Click any customer card to view their full 360° profile,
+                        spares &amp; warranty tables, household pre-filter
+                        details, and complete history.
+                      </p>
+                    </div>
                     <button
                       type="button"
                       className="ad-save-btn"
@@ -914,7 +1254,6 @@ function AdminDashboard() {
                     </button>
                   </div>
 
-                  {/* Search Bar */}
                   <form
                     className="ad-search-row"
                     onSubmit={handleCustomerSearch}
@@ -937,7 +1276,6 @@ function AdminDashboard() {
                     </button>
                   </form>
 
-                  {/* Add New Customer Form */}
                   {showAddCustomer && (
                     <form
                       className="ad-subform-card"
@@ -1024,7 +1362,6 @@ function AdminDashboard() {
                     </form>
                   )}
 
-                  {/* Customers List */}
                   <div className="ad-stack">
                     {customers.map((cust) => {
                       const activeCustUnits = (cust.units || []).filter(
@@ -1032,7 +1369,19 @@ function AdminDashboard() {
                       );
 
                       return (
-                        <article key={cust.id} className="ad-item-card">
+                        <article
+                          key={cust.id}
+                          className="ad-item-card ad-clickable-card"
+                          onClick={() => navigate(`/admin/customers/${cust.id}`)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              navigate(`/admin/customers/${cust.id}`);
+                            }
+                          }}
+                        >
                           <div className="ad-item-top">
                             <div>
                               <div className="ad-badges-inline">
@@ -1044,41 +1393,33 @@ function AdminDashboard() {
                                 <span className="ad-tag-muted">
                                   {cust.user_id
                                     ? "Online Account Active"
-                                    : "Register Only (Not Signed In Yet)"}
+                                    : "Register Only"}
+                                </span>
+                                <span className="ad-tag-muted">
+                                  {activeCustUnits.length} Active Unit
+                                  {activeCustUnits.length === 1 ? "" : "s"}
                                 </span>
                               </div>
                               <h3>{cust.full_name}</h3>
                             </div>
 
-                            <button
-                              type="button"
-                              className="ad-secondary-btn"
-                              onClick={() =>
-                                setAddingUnitForId(
-                                  addingUnitForId === cust.id ? null : cust.id
-                                )
-                              }
-                            >
-                              <Plus size={14} aria-hidden="true" />
-                              Add RO Unit
-                            </button>
+                            <span className="ad-open-dossier-link">
+                              Open Full Dossier
+                              <ArrowRight size={14} aria-hidden="true" />
+                            </span>
                           </div>
 
                           <div className="ad-meta-row">
-                            <a
-                              href={`tel:${cust.phone}`}
-                              className="ad-phone-link"
-                            >
+                            <span>
                               <Phone size={13} aria-hidden="true" />
                               {cust.phone}
-                            </a>
+                            </span>
                             <span>
                               <MapPin size={13} aria-hidden="true" />
                               {cust.address}, {cust.city}
                             </span>
                           </div>
 
-                          {/* Linked RO Units Chips */}
                           {cust.units?.length > 0 && (
                             <div className="ad-units-strip">
                               {cust.units.map((u) => (
@@ -1093,151 +1434,18 @@ function AdminDashboard() {
                                   ) : (
                                     <Droplets size={12} aria-hidden="true" />
                                   )}
-                                  <strong>{u.model_name}</strong> ({u.category}{" "}
-                                  • {u.status})
+                                  <strong>{u.model_name}</strong> ({u.category}
+                                  {u.category === "domestic" &&
+                                  u.household_members
+                                    ? ` • ${u.household_members} members`
+                                    : ""}
+                                  {u.status !== "active"
+                                    ? ` • ${u.status}`
+                                    : ""}
+                                  )
                                 </span>
                               ))}
                             </div>
-                          )}
-
-                          {/* Inline Add RO Unit Form */}
-                          {addingUnitForId === cust.id && (
-                            <form
-                              className="ad-subform-card ad-inline-unit-form"
-                              onSubmit={(e) => handleAddUnit(e, cust.id)}
-                            >
-                              <h4>Add Domestic / Commercial RO Unit</h4>
-                              <div className="ad-controls-grid">
-                                <div className="ad-field">
-                                  <label>Category *</label>
-                                  <select
-                                    value={newUnit.category}
-                                    onChange={(e) =>
-                                      setNewUnit((p) => ({
-                                        ...p,
-                                        category: e.target.value,
-                                      }))
-                                    }
-                                  >
-                                    <option value="domestic">Domestic RO</option>
-                                    <option value="commercial">
-                                      Commercial RO
-                                    </option>
-                                  </select>
-                                </div>
-                                <div className="ad-field">
-                                  <label>Brand</label>
-                                  <input
-                                    type="text"
-                                    value={newUnit.brand}
-                                    onChange={(e) =>
-                                      setNewUnit((p) => ({
-                                        ...p,
-                                        brand: e.target.value,
-                                      }))
-                                    }
-                                  />
-                                </div>
-                                <div className="ad-field">
-                                  <label>Model Name *</label>
-                                  <input
-                                    type="text"
-                                    required
-                                    placeholder="e.g., Home RO - Model 02 / 250 LPH Plant"
-                                    value={newUnit.model_name}
-                                    onChange={(e) =>
-                                      setNewUnit((p) => ({
-                                        ...p,
-                                        model_name: e.target.value,
-                                      }))
-                                    }
-                                  />
-                                </div>
-                                <div className="ad-field">
-                                  <label>Install Date</label>
-                                  <input
-                                    type="date"
-                                    value={newUnit.install_date}
-                                    onChange={(e) =>
-                                      setNewUnit((p) => ({
-                                        ...p,
-                                        install_date: e.target.value,
-                                      }))
-                                    }
-                                  />
-                                </div>
-                                <div className="ad-field">
-                                  <label>Warranty End</label>
-                                  <input
-                                    type="date"
-                                    value={newUnit.warranty_end}
-                                    onChange={(e) =>
-                                      setNewUnit((p) => ({
-                                        ...p,
-                                        warranty_end: e.target.value,
-                                      }))
-                                    }
-                                  />
-                                </div>
-                                <div className="ad-field">
-                                  <label>AMC Status</label>
-                                  <select
-                                    value={newUnit.amc_status}
-                                    onChange={(e) =>
-                                      setNewUnit((p) => ({
-                                        ...p,
-                                        amc_status: e.target.value,
-                                      }))
-                                    }
-                                  >
-                                    <option value="none">None</option>
-                                    <option value="active">Active</option>
-                                    <option value="expired">Expired</option>
-                                  </select>
-                                </div>
-                                <div className="ad-field">
-                                  <label>Site / Branch Address (Optional)</label>
-                                  <input
-                                    type="text"
-                                    placeholder="Leave blank if primary address"
-                                    value={newUnit.installation_address}
-                                    onChange={(e) =>
-                                      setNewUnit((p) => ({
-                                        ...p,
-                                        installation_address: e.target.value,
-                                      }))
-                                    }
-                                  />
-                                </div>
-                                {activeCustUnits.length > 0 && (
-                                  <div className="ad-field">
-                                    <label>Exchanging Existing Unit?</label>
-                                    <select
-                                      value={newUnit.replaced_unit_id}
-                                      onChange={(e) =>
-                                        setNewUnit((p) => ({
-                                          ...p,
-                                          replaced_unit_id: e.target.value,
-                                        }))
-                                      }
-                                    >
-                                      <option value="">
-                                        No — additional unit
-                                      </option>
-                                      {activeCustUnits.map((u) => (
-                                        <option key={u.id} value={String(u.id)}>
-                                          Replaces {u.model_name}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                )}
-                              </div>
-
-                              <button type="submit" className="ad-save-btn">
-                                Register RO Unit
-                              </button>
-                            </form>
                           )}
                         </article>
                       );

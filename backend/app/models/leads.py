@@ -42,6 +42,17 @@ class Booking(db.Model):
 
     # "pending" | "confirmed" | "installed" | "cancelled"
     status = db.Column(db.String(25), nullable=False, default="pending", index=True)
+    assigned_technician_id = db.Column(db.Integer, index=True, nullable=True)
+    technician_notes = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+
+    assigned_technician = db.relationship(
+        "User",
+        primaryjoin="foreign(Booking.assigned_technician_id) == User.id",
+        uselist=False,
+        viewonly=True,
+    )
+    payments = db.relationship("Payment", back_populates="booking")
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
     payments = db.relationship("Payment", back_populates="booking")
@@ -69,6 +80,13 @@ class Booking(db.Model):
             ),
             "notes": self.notes,
             "status": self.status,
+            "assigned_technician_id": self.assigned_technician_id,
+            "assigned_technician_name": (
+                self.assigned_technician.full_name
+                if self.assigned_technician
+                else None
+            ),
+            "technician_notes": self.technician_notes,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

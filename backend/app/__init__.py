@@ -7,12 +7,12 @@ from .routes.customer import customer_bp
 from .routes.health import health_bp
 from .routes.public import public_bp
 from .routes.technician import technician_bp
-
+from .routes.billing import billing_bp
 
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
-
+    app.register_blueprint(billing_bp)
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)

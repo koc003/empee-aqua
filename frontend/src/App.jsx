@@ -12,6 +12,7 @@ import ProductDetails from "./pages/ProductDetails";
 import Products from "./pages/Products";
 import RequestQuote from "./pages/RequestQuote";
 import TechnicianDashboard from "./pages/TechnicianDashboard";
+import AdminCustomerDetail from "./pages/AdminCustomerDetail";
 import "./App.css";
 
 function App() {
@@ -57,6 +58,22 @@ function App() {
       {/* Admin Operations Desk */}
       <Route
         path="/admin"
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <AdminDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/customers/:customerId"
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <AdminCustomerDetail />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/:section"
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
             <AdminDashboard />

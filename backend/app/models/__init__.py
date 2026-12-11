@@ -2,6 +2,7 @@ from .user import OtpCode, User
 from .customer import Customer, CustomerUnit, UnitComponent
 from .operations import Payment, ServiceRequest
 from .leads import Booking, ContactEnquiry, Quotation, QuoteRequest
+from .billing import EmiInstallment, EmiPlan, ProductEmiOffer
 
 __all__ = [
     "User",
@@ -15,4 +16,7 @@ __all__ = [
     "QuoteRequest",
     "Quotation",
     "ContactEnquiry",
+    "ProductEmiOffer",
+    "EmiPlan",
+    "EmiInstallment",
 ]

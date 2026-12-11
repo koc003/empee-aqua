@@ -9,6 +9,7 @@ from ..models import (
     CustomerUnit,
     QuoteRequest,
     ServiceRequest,
+    EmiPlan,
     User,
 )
 from ..utils.auth_decorators import role_required
@@ -81,6 +82,59 @@ def get_customer_dashboard():
         .all()
     )
 
+    emi_plans = (
+        EmiPlan.query.filter_by(customer_id=customer.id)
+        .order_by(EmiPlan.created_at.desc())
+        .all()
+    )
+    serialized_tickets = [serialize_customer_ticket(t) for t in tickets]
+    serialized_emis = [p.to_dict() for p in emi_plans]
+
+    unpaid_service_bills = [
+        t for t in serialized_tickets if t["payment_status"] == "pending"
+    ]
+    active_emis = [p for p in serialized_emis if p["status"] == "active"]
+
+    payment_reminders = []
+    for plan in active_emis:
+        nxt = plan.get("next_due_installment")
+        if nxt:
+            payment_reminders.append(
+                {
+                    "kind": "emi",
+                    "id": f"emi-{nxt['id']}",
+                    "title": f"{plan['product_name']} — EMI {nxt['installment_number']}/{plan['installment_count']}",
+                    "subtitle": plan.get("offer_label") or "0% EMI Plan",
+                    "amount": nxt["amount"],
+                    "due_date": nxt["due_date"],
+                    "days_until_due": nxt["days_until_due"],
+                }
+            )
+
+    for bill in unpaid_service_bills:
+        payment_reminders.append(
+            {
+                "kind": "service",
+                "id": f"sr-{bill['id']}",
+                "title": f"Service Bill — {bill['ro_model_name']}",
+                "subtitle": f"Ticket {bill['ticket_ref']}",
+                "amount": float(bill["service_charge"] or 0),
+                "due_date": bill.get("completed_at") or bill.get("created_at"),
+                "days_until_due": 0,
+            }
+        )
+
+    payment_summary = {
+        "unpaid_service_count": len(unpaid_service_bills),
+        "unpaid_service_total": round(
+            sum(float(t["service_charge"] or 0) for t in unpaid_service_bills), 2
+        ),
+        "active_emi_count": len(active_emis),
+        "total_emi_balance": round(
+            sum(float(p["balance_remaining"]) for p in active_emis), 2
+        ),
+    }
+
     return (
         jsonify(
             {
@@ -92,6 +146,8 @@ def get_customer_dashboard():
                 "quote_requests": [
                     q.to_dict(include_quotations=True) for q in quote_requests
                 ],
+                "emi_plans": serialized_emis, "payment_reminders": payment_reminders,
+                "payment_summary": payment_summary,
             }
         ),
         200,

@@ -1,5 +1,6 @@
 import re
 import secrets
+from ..models import ProductEmiOffer
 from datetime import date, datetime, timezone
 
 from flask import Blueprint, jsonify, request
@@ -300,3 +301,12 @@ def create_contact_enquiry():
         ),
         201,
     )
+
+@public_bp.get("/emi-offers/active")
+def get_active_emi_offers():
+    offers = (
+        ProductEmiOffer.query.filter_by(is_active=True)
+        .order_by(ProductEmiOffer.product_id.asc())
+        .all()
+    )
+    return jsonify({"emi_offers": [o.to_dict() for o in offers]}), 200

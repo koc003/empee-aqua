@@ -15,6 +15,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  CreditCard,
   Droplets,
   Factory,
   FileText,
@@ -46,8 +47,11 @@ const SECTION_ROUTES = {
   units: "/dashboard/units",
   services: "/dashboard/services",
   bookings: "/dashboard/bookings",
+  payments: "/dashboard/payments",
   quotes: "/dashboard/quotes",
 };
+
+
 
 const TICKET_STATUS_LABELS = {
   pending: "Pending Confirmation",
@@ -646,6 +650,9 @@ function CustomerDashboard() {
   const tickets = dashboardData?.service_requests || [];
   const bookings = dashboardData?.bookings || [];
   const quoteRequests = dashboardData?.quote_requests || [];
+  const emiPlans = dashboardData?.emi_plans || [];
+  const paymentReminders = dashboardData?.payment_reminders || [];
+  const paymentSummary = dashboardData?.payment_summary || {};
 
   const allActiveUnits = units.filter((u) => u.status === "active");
   const activeDomesticUnits = allActiveUnits.filter(
@@ -695,6 +702,12 @@ function CustomerDashboard() {
       label: "Booking History",
       icon: Package,
       badge: bookings.length,
+    },
+    {
+      id: "payments",
+      label: "Payments & EMIs",
+      icon: CreditCard,
+      badge: paymentReminders.length,
     },
     {
       id: "quotes",
@@ -1002,6 +1015,66 @@ function CustomerDashboard() {
                                 >
                                   <Wrench size={14} aria-hidden="true" />
                                   Book Service
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Payment & 0% EMI Due Reminder Cards */}
+                  {paymentReminders.length > 0 && (
+                    <section className="cd-reminders-wrap">
+                      <div className="cd-reminders-title">
+                        <CreditCard size={15} aria-hidden="true" />
+                        Upcoming Payments &amp; 0% EMI Reminders
+                      </div>
+
+                      <div className="cd-reminders-grid">
+                        {paymentReminders.map((rem) => {
+                          const dueInfo = getDueBadge(rem.days_until_due);
+                          return (
+                            <article
+                              key={rem.id}
+                              className={`cd-reminder-card cd-reminder-${dueInfo.tone}`}
+                            >
+                              <div className="cd-reminder-top">
+                                <div>
+                                  <span className="cd-reminder-model">
+                                    {rem.subtitle}
+                                  </span>
+                                  <h3>{rem.title}</h3>
+                                </div>
+
+                                <span
+                                  className={`cd-due-badge cd-due-${dueInfo.tone}`}
+                                >
+                                  {dueInfo.label}
+                                </span>
+                              </div>
+
+                              <p className="cd-reminder-meta">
+                                Amount Due:{" "}
+                                <strong>
+                                  ₹{Number(rem.amount || 0).toLocaleString("en-IN")}
+                                </strong>{" "}
+                                • Due Date: {formatDate(rem.due_date)}
+                              </p>
+
+                              <div className="cd-reminder-bottom">
+                                <span className="cd-visit-note">
+                                  {rem.kind === "emi"
+                                    ? "0% Interest EMI"
+                                    : "Service Charge"}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="cd-reminder-btn"
+                                  onClick={() => goToSection("payments")}
+                                >
+                                  View Payment Details
                                 </button>
                               </div>
                             </article>
@@ -1415,6 +1488,224 @@ function CustomerDashboard() {
                     </div>
                   )}
                 </section>
+              )}
+
+              {/* ===================== PAYMENTS & 0% EMIS ===================== */}
+              {activeSection === "payments" && (
+                <>
+                  <section className="cd-stats-grid">
+                    <div className="cd-stat-card">
+                      <span>Pending Service Bills</span>
+                      <strong>
+                        ₹
+                        {Number(
+                          paymentSummary.unpaid_service_total || 0
+                        ).toLocaleString("en-IN")}
+                      </strong>
+                    </div>
+                    <div className="cd-stat-card">
+                      <span>Active 0% EMI Plans</span>
+                      <strong>{paymentSummary.active_emi_count || 0}</strong>
+                    </div>
+                    <div className="cd-stat-card">
+                      <span>Remaining EMI Balance</span>
+                      <strong>
+                        ₹
+                        {Number(
+                          paymentSummary.total_emi_balance || 0
+                        ).toLocaleString("en-IN")}
+                      </strong>
+                    </div>
+                    <div className="cd-stat-card">
+                      <span>Upcoming Due Alerts</span>
+                      <strong>{paymentReminders.length}</strong>
+                    </div>
+                  </section>
+
+                  {/* 0% EMI Plans Table */}
+                  <section className="cd-section-card">
+                    <div className="cd-section-header">
+                      <div>
+                        <h2>My 0% Interest EMI Plans</h2>
+                        <p>
+                          Track monthly installments, paid history, and
+                          remaining balance on your new RO units.
+                        </p>
+                      </div>
+                    </div>
+
+                    {emiPlans.length === 0 ? (
+                      <div className="cd-empty-box">
+                        You do not have any active or past EMI plans.
+                      </div>
+                    ) : (
+                      <div className="cd-tickets-list">
+                        {emiPlans.map((plan) => (
+                          <article key={plan.id} className="cd-ticket-card">
+                            <div className="cd-ticket-top">
+                              <div>
+                                <span className="cd-ticket-ref">
+                                  {plan.offer_label || "0% EMI Offer"}
+                                </span>
+                                <h3>{plan.product_name}</h3>
+                              </div>
+                              <span
+                                className={`cd-pill ${
+                                  plan.status === "completed"
+                                    ? "cd-pill-completed"
+                                    : "cd-pill-assigned"
+                                }`}
+                              >
+                                {plan.status}
+                              </span>
+                            </div>
+
+                            <div className="cd-ticket-meta">
+                              <span>
+                                Total: ₹
+                                {Number(plan.total_amount || 0).toLocaleString("en-IN")}
+                              </span>
+                              <span>
+                                Down Payment: ₹
+                                {Number(plan.down_payment || 0).toLocaleString("en-IN")}
+                              </span>
+                              <span>
+                                Paid: ₹
+                                {Number(plan.total_paid || 0).toLocaleString("en-IN")}
+                              </span>
+                              <span>
+                                <strong>
+                                  Balance: ₹
+                                  {Number(plan.balance_remaining || 0).toLocaleString("en-IN")}
+                                </strong>
+                              </span>
+                            </div>
+
+                            <div className="cd-table-wrap">
+                              <table className="cd-spares-table">
+                                <thead>
+                                  <tr>
+                                    <th>Installment</th>
+                                    <th>Due Date</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th>Paid On</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {(plan.installments || []).map((inst) => {
+                                    const dueInfo = getDueBadge(
+                                      inst.days_until_due
+                                    );
+                                    return (
+                                      <tr key={inst.id}>
+                                        <td>
+                                          <strong>
+                                            EMI {inst.installment_number} of{" "}
+                                            {plan.installment_count}
+                                          </strong>
+                                        </td>
+                                        <td>{formatDate(inst.due_date)}</td>
+                                        <td>
+                                          ₹
+                                          {Number(inst.amount || 0).toLocaleString(
+                                            "en-IN"
+                                          )}
+                                        </td>
+                                        <td>
+                                          {inst.status === "paid" ? (
+                                            <span className="cd-w-pill cd-w-under_warranty">
+                                              Paid ({inst.payment_method || "—"})
+                                            </span>
+                                          ) : (
+                                            <span
+                                              className={`cd-due-badge cd-due-${dueInfo.tone}`}
+                                            >
+                                              {dueInfo.label}
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td>{formatDate(inst.paid_at)}</td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Service Bills Payment Table */}
+                  <section className="cd-section-card">
+                    <div className="cd-section-header">
+                      <div>
+                        <h2>Service Bills &amp; Payment History</h2>
+                        <p>
+                          Summary of billed service tickets and payment status.
+                        </p>
+                      </div>
+                    </div>
+
+                    {tickets.filter((t) => t.service_charge !== null && t.service_charge !== undefined).length ===
+                    0 ? (
+                      <div className="cd-empty-box">
+                        No billed service tickets yet.
+                      </div>
+                    ) : (
+                      <div className="cd-table-wrap">
+                        <table className="cd-spares-table">
+                          <thead>
+                            <tr>
+                              <th>Ticket</th>
+                              <th>Unit &amp; Service</th>
+                              <th>Date</th>
+                              <th>Amount</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {tickets
+                              .filter((t) => t.service_charge !== null && t.service_charge !== undefined)
+                              .map((t) => (
+                                <tr key={t.id}>
+                                  <td>
+                                    <strong>{t.ticket_ref}</strong>
+                                  </td>
+                                  <td>
+                                    {t.ro_model_name} •{" "}
+                                    {getServiceLabel(t.service_type)}
+                                  </td>
+                                  <td>{formatDate(t.created_at)}</td>
+                                  <td>
+                                    <strong>
+                                      ₹
+                                      {Number(t.service_charge || 0).toLocaleString(
+                                        "en-IN"
+                                      )}
+                                    </strong>
+                                  </td>
+                                  <td>
+                                    {t.payment_status === "paid" ? (
+                                      <span className="cd-w-pill cd-w-under_warranty">
+                                        Paid ({t.payment_method || "—"})
+                                      </span>
+                                    ) : (
+                                      <span className="cd-w-pill cd-w-expired">
+                                        Payment Pending
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                </>
               )}
 
               {/* ===================== QUOTES & POS ===================== */}
