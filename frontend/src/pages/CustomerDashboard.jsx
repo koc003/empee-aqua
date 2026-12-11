@@ -28,14 +28,17 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Sliders,
   User,
   Users,
   Wrench,
 } from "lucide-react";
 
 import { apiGet, apiPatch, apiPost } from "../api/client";
+import { domesticProducts } from "../data/domesticProducts";
 import { servicesList } from "../data/servicesData";
 import PortalNavbar from "../components/PortalNavbar";
+import SparesMultiSelect from "../components/SparesMultiSelect";
 import Footer from "../components/Footer";
 import "./CustomerDashboard.css";
 
@@ -50,8 +53,6 @@ const SECTION_ROUTES = {
   payments: "/dashboard/payments",
   quotes: "/dashboard/quotes",
 };
-
-
 
 const TICKET_STATUS_LABELS = {
   pending: "Pending Confirmation",
@@ -216,7 +217,6 @@ function UnitCard({
         )}
       </dl>
 
-      {/* Domestic Household Members & External Pre-Filter Preferences */}
       {!isCommercial && (
         <form className="cd-prefilter-box" onSubmit={handlePrefsSubmit}>
           <div className="cd-prefilter-head">
@@ -276,7 +276,6 @@ function UnitCard({
         </div>
       )}
 
-      {/* Collapsible Spares, Warranty & AMC Coverage Table */}
       {unit.components?.length > 0 && (
         <div className="cd-spares-section">
           <button
@@ -285,7 +284,7 @@ function UnitCard({
             onClick={() => setShowSpares((prev) => !prev)}
           >
             <span>
-              Spares, Warranty &amp; AMC Details ({unit.components.length})
+              Installed Spares &amp; Warranty ({unit.components.length})
             </span>
             {showSpares ? (
               <ChevronUp size={15} aria-hidden="true" />
@@ -405,16 +404,163 @@ function UnitCard({
   );
 }
 
+function CustomerBookingCard({ booking, sparesCatalog, onSaveCustomSpares }) {
+  const [editingSpares, setEditingSpares] = useState(false);
+  const [selectedSpareIds, setSelectedSpareIds] = useState(() =>
+    (booking.custom_spares || []).map((s) => s.id)
+  );
+  const [saving, setSaving] = useState(false);
+
+  const canEditSpares = !["installed", "cancelled"].includes(booking.status);
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      await onSaveCustomSpares(booking.id, selectedSpareIds);
+      setEditingSpares(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <article className="cd-ticket-card">
+      <div className="cd-ticket-top">
+        <div>
+          <div className="cd-meta-row" style={{ marginTop: 0, marginBottom: 4 }}>
+            <span className="cd-ticket-ref">{booking.booking_ref}</span>
+            {booking.has_custom_spares && (
+              <span className="cd-cat-tag cd-cat-commercial">
+                <Sliders size={11} aria-hidden="true" />
+                Custom Spares Requested (Request Only)
+              </span>
+            )}
+          </div>
+          <h3>{booking.product_name}</h3>
+        </div>
+
+        <span className={`cd-pill cd-pill-${booking.status}`}>
+          {BOOKING_STATUS_LABELS[booking.status] || booking.status}
+        </span>
+      </div>
+
+      <div className="cd-ticket-meta">
+        <span>
+          <Calendar size={14} aria-hidden="true" />
+          Preferred Slot: {formatDate(booking.preferred_date)}
+          {booking.preferred_time ? ` • ${booking.preferred_time}` : ""}
+        </span>
+        <span>
+          <MapPin size={14} aria-hidden="true" />
+          {booking.address}, {booking.city}
+        </span>
+        <span>
+          <Clock size={14} aria-hidden="true" />
+          Submitted: {formatDate(booking.created_at)}
+        </span>
+      </div>
+
+      {booking.has_old_ro_exchange && (
+        <div className="cd-ticket-work">
+          <span className="cd-exchange-inline">
+            <RefreshCw size={14} aria-hidden="true" />
+            <strong>Upgrade / Exchange:</strong>{" "}
+            {booking.old_ro_details || "Old RO unit exchange"}
+          </span>
+        </div>
+      )}
+
+      {(booking.has_custom_spares || canEditSpares) && (
+        <div className="cd-ticket-work">
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <strong>Requested Custom Spares (Request Only):</strong>{" "}
+              {booking.has_custom_spares
+                ? booking.custom_spares.map((s) => s.name).join(", ")
+                : "Standard model configuration"}
+            </div>
+
+            {canEditSpares && !editingSpares && (
+              <button
+                type="button"
+                className="cd-text-btn"
+                onClick={() => {
+                  setSelectedSpareIds(
+                    (booking.custom_spares || []).map((s) => s.id)
+                  );
+                  setEditingSpares(true);
+                }}
+              >
+                {booking.has_custom_spares
+                  ? "Edit Custom Spares"
+                  : "+ Customize Spares (Optional)"}
+              </button>
+            )}
+          </div>
+
+          {editingSpares && (
+            <div
+              style={{
+                marginTop: 10,
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              <SparesMultiSelect
+                spares={sparesCatalog}
+                selectedIds={selectedSpareIds}
+                onChange={setSelectedSpareIds}
+                preferredCategory="domestic"
+                placeholder="Select ONLY the spares you want inside this cabinet (leave empty for standard build)..."
+              />
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className="cd-primary-btn"
+                  disabled={saving}
+                  onClick={handleSave}
+                >
+                  {saving ? "Saving..." : "Save Custom Spare Request"}
+                </button>
+                <button
+                  type="button"
+                  className="cd-secondary-btn"
+                  onClick={() => setEditingSpares(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
 function CustomerDashboard() {
-  const { section } = useParams();
+  const { section, subaction } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const serviceFormRef = useRef(null);
 
   const isInvalidSection = Boolean(section && !SECTION_ROUTES[section]);
-  const activeSection = section && SECTION_ROUTES[section] ? section : "overview";
+  const activeSection =
+    section && SECTION_ROUTES[section] ? section : "overview";
+  const showCustomBookingForm =
+    activeSection === "bookings" && subaction === "custom";
 
   const [dashboardData, setDashboardData] = useState(null);
+  const [fallbackSpares, setFallbackSpares] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [unitFilter, setUnitFilter] = useState("all");
@@ -423,6 +569,18 @@ function CustomerDashboard() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successBanner, setSuccessBanner] = useState("");
+
+  const [submittingBooking, setSubmittingBooking] = useState(false);
+  const [customBookingForm, setCustomBookingForm] = useState({
+    productId: domesticProducts[0] ? String(domesticProducts[0].id) : "",
+    customCabinetName: "",
+    customSpareIds: [],
+    preferredDate: "",
+    preferredTime: "",
+    hasOldRoExchange: false,
+    oldRoDetails: "",
+    notes: "",
+  });
 
   const [serviceForm, setServiceForm] = useState({
     unitId: "",
@@ -442,10 +600,9 @@ function CustomerDashboard() {
   });
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Scroll to top cleanly whenever navigating forward/back between dashboard routes
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [activeSection]);
+  }, [activeSection, subaction]);
 
   useEffect(() => {
     let cancelled = false;
@@ -455,6 +612,13 @@ function CustomerDashboard() {
         const data = await apiGet("/api/customer/dashboard");
         if (cancelled) return;
         setDashboardData(data);
+
+        if (!data.spares_catalog || data.spares_catalog.length === 0) {
+          const sparesRes = await apiGet("/api/spares");
+          if (!cancelled && sparesRes?.spares) {
+            setFallbackSpares(sparesRes.spares);
+          }
+        }
 
         if (data.customer) {
           setProfileForm({
@@ -501,6 +665,14 @@ function CustomerDashboard() {
       navigate(targetPath);
     } else {
       window.scrollTo(0, 0);
+    }
+  }
+
+  function toggleCustomBookingRoute() {
+    if (showCustomBookingForm) {
+      navigate("/dashboard/bookings");
+    } else {
+      navigate("/dashboard/bookings/custom");
     }
   }
 
@@ -574,6 +746,90 @@ function CustomerDashboard() {
           updatedUnit.next_service_due
         )}.`
       );
+    } catch (error) {
+      setFormError(error.message);
+    }
+  }
+
+  async function handleCreateCustomBooking(event) {
+    event.preventDefault();
+    setFormError("");
+    setSubmittingBooking(true);
+
+    try {
+      const selectedModel = domesticProducts.find(
+        (p) => String(p.id) === customBookingForm.productId
+      );
+      const modelLabel =
+        customBookingForm.productId === "custom_cabinet"
+          ? customBookingForm.customCabinetName.trim()
+          : selectedModel
+            ? selectedModel.name
+            : "Custom Domestic RO";
+
+      const response = await apiPost("/api/customer/bookings", {
+        product_id:
+          customBookingForm.productId === "custom_cabinet"
+            ? null
+            : customBookingForm.productId,
+        product_name: modelLabel,
+        custom_spare_ids: customBookingForm.customSpareIds,
+        preferred_date: customBookingForm.preferredDate,
+        preferred_time: customBookingForm.preferredTime,
+        has_old_ro_exchange: customBookingForm.hasOldRoExchange,
+        old_ro_details: customBookingForm.oldRoDetails,
+        notes: customBookingForm.notes,
+      });
+
+      const createdBooking = response.booking;
+      setDashboardData((prev) =>
+        prev
+          ? {
+              ...prev,
+              bookings: [createdBooking, ...(prev.bookings || [])],
+            }
+          : prev
+      );
+
+      setCustomBookingForm({
+        productId: domesticProducts[0] ? String(domesticProducts[0].id) : "",
+        customCabinetName: "",
+        customSpareIds: [],
+        preferredDate: "",
+        preferredTime: "",
+        hasOldRoExchange: false,
+        oldRoDetails: "",
+        notes: "",
+      });
+      navigate("/dashboard/bookings");
+      flashSuccess(
+        `Booking request ${createdBooking.booking_ref} submitted. Our team will confirm your custom configuration and installation slot.`
+      );
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSubmittingBooking(false);
+    }
+  }
+
+  async function handleUpdateBookingCustomSpares(bookingId, spareIds) {
+    setFormError("");
+    try {
+      const res = await apiPatch(
+        `/api/customer/bookings/${bookingId}/custom-spares`,
+        { custom_spare_ids: spareIds }
+      );
+      setDashboardData((prev) =>
+        prev
+          ? {
+              ...prev,
+              bookings: prev.bookings.map((b) =>
+                b.id === bookingId ? res.booking : b
+              ),
+            }
+          : prev
+      );
+      flashSuccess("Updated custom spare request on your booking ticket.");
     } catch (error) {
       setFormError(error.message);
     }
@@ -653,6 +909,10 @@ function CustomerDashboard() {
   const emiPlans = dashboardData?.emi_plans || [];
   const paymentReminders = dashboardData?.payment_reminders || [];
   const paymentSummary = dashboardData?.payment_summary || {};
+  const sparesCatalog =
+    dashboardData?.spares_catalog?.length > 0
+      ? dashboardData.spares_catalog
+      : fallbackSpares;
 
   const allActiveUnits = units.filter((u) => u.status === "active");
   const activeDomesticUnits = allActiveUnits.filter(
@@ -885,15 +1145,26 @@ function CustomerDashboard() {
             <div className="cd-state-card cd-state-error">{loadError}</div>
           ) : (
             <>
-              {activeSection !== "overview" && (
+              {showCustomBookingForm ? (
                 <button
                   type="button"
                   className="cd-back-home-btn"
-                  onClick={() => goToSection("overview")}
+                  onClick={() => navigate("/dashboard/bookings")}
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
-                  Back to Dashboard Home
+                  Back to Bookings
                 </button>
+              ) : (
+                activeSection !== "overview" && (
+                  <button
+                    type="button"
+                    className="cd-back-home-btn"
+                    onClick={() => goToSection("overview")}
+                  >
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    Back to Dashboard Home
+                  </button>
+                )
               )}
 
               {formError && (
@@ -951,6 +1222,15 @@ function CustomerDashboard() {
                       <button
                         type="button"
                         className="cd-secondary-btn"
+                        onClick={() => goToSection("bookings")}
+                      >
+                        <Package size={15} aria-hidden="true" />
+                        Bookings ({bookings.length})
+                      </button>
+
+                      <button
+                        type="button"
+                        className="cd-secondary-btn"
                         onClick={() => goToSection("services")}
                       >
                         Service History ({tickets.length})
@@ -958,7 +1238,6 @@ function CustomerDashboard() {
                     </div>
                   </section>
 
-                  {/* Upcoming Service Reminder Cards (One clean card per active domestic unit) */}
                   {activeDomesticUnits.length > 0 && (
                     <section className="cd-reminders-wrap">
                       <div className="cd-reminders-title">
@@ -1024,7 +1303,6 @@ function CustomerDashboard() {
                     </section>
                   )}
 
-                  {/* Payment & 0% EMI Due Reminder Cards */}
                   {paymentReminders.length > 0 && (
                     <section className="cd-reminders-wrap">
                       <div className="cd-reminders-title">
@@ -1058,7 +1336,7 @@ function CustomerDashboard() {
                               <p className="cd-reminder-meta">
                                 Amount Due:{" "}
                                 <strong>
-                                  ₹{Number(rem.amount || 0).toLocaleString("en-IN")}
+                                  ₹{Number(rem.amount).toLocaleString("en-IN")}
                                 </strong>{" "}
                                 • Due Date: {formatDate(rem.due_date)}
                               </p>
@@ -1086,7 +1364,6 @@ function CustomerDashboard() {
 
                   {renderServiceFormBlock()}
 
-                  {/* Upgrade CTA Banner */}
                   <section className="cd-upgrade-banner">
                     <div className="cd-upgrade-copy">
                       <span className="cd-upgrade-tag">
@@ -1115,7 +1392,6 @@ function CustomerDashboard() {
                     </button>
                   </section>
 
-                  {/* Active Units Preview */}
                   <section className="cd-section-card">
                     <div className="cd-section-header">
                       <div>
@@ -1123,7 +1399,7 @@ function CustomerDashboard() {
                         <p>
                           Update household members to keep your external
                           pre-filter reminder accurate, or expand any unit to
-                          check spare warranties &amp; AMC terms.
+                          check installed spares &amp; warranties.
                         </p>
                       </div>
 
@@ -1168,8 +1444,8 @@ function CustomerDashboard() {
                       <div>
                         <h2>My RO Units &amp; Model History</h2>
                         <p>
-                          All active domestic &amp; commercial models, per-spare
-                          warranties, AMC coverage, and past exchanges.
+                          All active domestic &amp; commercial models, installed
+                          spares, AMC coverage, and past exchanges.
                         </p>
                       </div>
 
@@ -1412,82 +1688,224 @@ function CustomerDashboard() {
                 </>
               )}
 
-              {/* ===================== BOOKING HISTORY ===================== */}
+              {/* ===================== BOOKING HISTORY & CUSTOM SPARE BUILD ===================== */}
               {activeSection === "bookings" && (
-                <section className="cd-section-card">
-                  <div className="cd-section-header">
-                    <div>
-                      <h2>My Bookings &amp; Upgrade Requests</h2>
-                      <p>
-                        Track your new RO orders, old RO exchanges, and
-                        installation status.
-                      </p>
-                    </div>
+                <>
+                  {showCustomBookingForm && (
+                    <section className="cd-section-card">
+                      <div className="cd-section-header">
+                        <div>
+                          <h2>Book New / Custom RO Unit</h2>
+                          <p>
+                            Pick your favorite cabinet/model and optionally
+                            choose ONLY the spares you want inside (Request
+                            Only). Leave spares blank for our standard full build.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="cd-text-btn"
+                          onClick={() => navigate("/dashboard/bookings")}
+                        >
+                          Cancel
+                        </button>
+                      </div>
 
-                    <Link to="/products" className="cd-primary-btn">
-                      <Package size={15} aria-hidden="true" />
-                      Browse &amp; Book RO
-                    </Link>
-                  </div>
-
-                  {bookings.length === 0 ? (
-                    <div className="cd-empty-box">
-                      No RO bookings or upgrade requests yet.
-                    </div>
-                  ) : (
-                    <div className="cd-tickets-list">
-                      {bookings.map((booking) => (
-                        <article key={booking.id} className="cd-ticket-card">
-                          <div className="cd-ticket-top">
-                            <div>
-                              <span className="cd-ticket-ref">
-                                {booking.booking_ref}
-                              </span>
-                              <h3>{booking.product_name}</h3>
-                            </div>
-
-                            <span
-                              className={`cd-pill cd-pill-${booking.status}`}
+                      <form
+                        className="cd-form"
+                        onSubmit={handleCreateCustomBooking}
+                      >
+                        <div className="cd-form-row">
+                          <div className="cd-form-group">
+                            <label htmlFor="cb-product">
+                              Preferred Model / Cabinet *
+                            </label>
+                            <select
+                              id="cb-product"
+                              value={customBookingForm.productId}
+                              onChange={(e) =>
+                                setCustomBookingForm((p) => ({
+                                  ...p,
+                                  productId: e.target.value,
+                                }))
+                              }
+                              required
                             >
-                              {BOOKING_STATUS_LABELS[booking.status] ||
-                                booking.status}
-                            </span>
+                              {domesticProducts.map((product) => (
+                                <option
+                                  key={product.id}
+                                  value={String(product.id)}
+                                >
+                                  {product.name} ({product.brand})
+                                </option>
+                              ))}
+                              <option value="custom_cabinet">
+                                Other / Custom Cabinet Model
+                              </option>
+                            </select>
                           </div>
 
-                          <div className="cd-ticket-meta">
-                            <span>
-                              <Calendar size={14} aria-hidden="true" />
-                              Preferred Slot:{" "}
-                              {formatDate(booking.preferred_date)}
-                              {booking.preferred_time
-                                ? ` • ${booking.preferred_time}`
-                                : ""}
-                            </span>
-                            <span>
-                              <MapPin size={14} aria-hidden="true" />
-                              {booking.address}, {booking.city}
-                            </span>
-                            <span>
-                              <Clock size={14} aria-hidden="true" />
-                              Submitted: {formatDate(booking.created_at)}
-                            </span>
-                          </div>
-
-                          {booking.has_old_ro_exchange && (
-                            <div className="cd-ticket-work">
-                              <span className="cd-exchange-inline">
-                                <RefreshCw size={14} aria-hidden="true" />
-                                <strong>Upgrade / Exchange:</strong>{" "}
-                                {booking.old_ro_details ||
-                                  "Old RO unit exchange"}
-                              </span>
+                          {customBookingForm.productId === "custom_cabinet" && (
+                            <div className="cd-form-group">
+                              <label htmlFor="cb-cabinet-name">
+                                Cabinet / Model Name *
+                              </label>
+                              <input
+                                id="cb-cabinet-name"
+                                type="text"
+                                required
+                                placeholder="e.g., Aqua Grand Black Cabinet (Simple RO)"
+                                value={customBookingForm.customCabinetName}
+                                onChange={(e) =>
+                                  setCustomBookingForm((p) => ({
+                                    ...p,
+                                    customCabinetName: e.target.value,
+                                  }))
+                                }
+                              />
                             </div>
                           )}
-                        </article>
-                      ))}
-                    </div>
+                        </div>
+
+                        <div className="cd-form-group">
+                          <label>
+                            Customize Spares Inside (Optional — Request Only)
+                          </label>
+                          <SparesMultiSelect
+                            spares={sparesCatalog}
+                            selectedIds={customBookingForm.customSpareIds}
+                            onChange={(ids) =>
+                              setCustomBookingForm((p) => ({
+                                ...p,
+                                customSpareIds: ids,
+                              }))
+                            }
+                            preferredCategory="domestic"
+                            placeholder="Optional: select only the spares you want (e.g., Booster Pump, RO Membrane, Sediment, Pre/Post-Carbon)..."
+                          />
+                        </div>
+
+                        <div className="cd-form-row">
+                          <div className="cd-form-group">
+                            <label htmlFor="cb-date">
+                              Preferred Installation Date *
+                            </label>
+                            <input
+                              id="cb-date"
+                              type="date"
+                              min={today}
+                              required
+                              value={customBookingForm.preferredDate}
+                              onChange={(e) =>
+                                setCustomBookingForm((p) => ({
+                                  ...p,
+                                  preferredDate: e.target.value,
+                                }))
+                              }
+                            />
+                          </div>
+
+                          <div className="cd-form-group">
+                            <label htmlFor="cb-time">Preferred Time *</label>
+                            <select
+                              id="cb-time"
+                              required
+                              value={customBookingForm.preferredTime}
+                              onChange={(e) =>
+                                setCustomBookingForm((p) => ({
+                                  ...p,
+                                  preferredTime: e.target.value,
+                                }))
+                              }
+                            >
+                              <option value="">Select time window</option>
+                              <option value="9 AM – 12 PM">9 AM – 12 PM</option>
+                              <option value="12 PM – 3 PM">12 PM – 3 PM</option>
+                              <option value="3 PM – 6 PM">3 PM – 6 PM</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="cd-form-group">
+                          <label htmlFor="cb-notes">
+                            Installation / Cabinet Notes (Optional)
+                          </label>
+                          <input
+                            id="cb-notes"
+                            type="text"
+                            placeholder="e.g., No UV/UF/Mineral needed, simple RO only"
+                            value={customBookingForm.notes}
+                            onChange={(e) =>
+                              setCustomBookingForm((p) => ({
+                                ...p,
+                                notes: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="cd-primary-btn"
+                          disabled={submittingBooking}
+                        >
+                          {submittingBooking
+                            ? "Submitting Booking..."
+                            : "Submit Custom RO Booking"}
+                        </button>
+                      </form>
+                    </section>
                   )}
-                </section>
+
+                  {!showCustomBookingForm && (
+                    <section className="cd-section-card">
+                      <div className="cd-section-header">
+                        <div>
+                          <h2>My Bookings &amp; Upgrade Requests</h2>
+                          <p>
+                            Track new RO orders, customize requested spares on
+                            pending bookings, and view installation status.
+                          </p>
+                        </div>
+
+                        <div className="cd-hero-actions">
+                          <button
+                            type="button"
+                            className="cd-primary-btn"
+                            onClick={toggleCustomBookingRoute}
+                          >
+                            <Sliders size={15} aria-hidden="true" />
+                            Book Custom RO
+                          </button>
+
+                          <Link to="/products" className="cd-secondary-btn">
+                            <Package size={15} aria-hidden="true" />
+                            Catalogue
+                          </Link>
+                        </div>
+                      </div>
+
+                      {bookings.length === 0 ? (
+                        <div className="cd-empty-box">
+                          No RO bookings or upgrade requests yet.
+                        </div>
+                      ) : (
+                        <div className="cd-tickets-list">
+                          {bookings.map((booking) => (
+                            <CustomerBookingCard
+                              key={`${booking.id}-${booking.status}-${(booking.custom_spares || []).length}`}
+                              booking={booking}
+                              sparesCatalog={sparesCatalog}
+                              onSaveCustomSpares={
+                                handleUpdateBookingCustomSpares
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
+                </>
               )}
 
               {/* ===================== PAYMENTS & 0% EMIS ===================== */}
@@ -1522,7 +1940,6 @@ function CustomerDashboard() {
                     </div>
                   </section>
 
-                  {/* 0% EMI Plans Table */}
                   <section className="cd-section-card">
                     <div className="cd-section-header">
                       <div>
@@ -1563,20 +1980,19 @@ function CustomerDashboard() {
                             <div className="cd-ticket-meta">
                               <span>
                                 Total: ₹
-                                {Number(plan.total_amount || 0).toLocaleString("en-IN")}
+                                {plan.total_amount.toLocaleString("en-IN")}
                               </span>
                               <span>
                                 Down Payment: ₹
-                                {Number(plan.down_payment || 0).toLocaleString("en-IN")}
+                                {plan.down_payment.toLocaleString("en-IN")}
                               </span>
                               <span>
-                                Paid: ₹
-                                {Number(plan.total_paid || 0).toLocaleString("en-IN")}
+                                Paid: ₹{plan.total_paid.toLocaleString("en-IN")}
                               </span>
                               <span>
                                 <strong>
                                   Balance: ₹
-                                  {Number(plan.balance_remaining || 0).toLocaleString("en-IN")}
+                                  {plan.balance_remaining.toLocaleString("en-IN")}
                                 </strong>
                               </span>
                             </div>
@@ -1593,7 +2009,7 @@ function CustomerDashboard() {
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {(plan.installments || []).map((inst) => {
+                                  {plan.installments.map((inst) => {
                                     const dueInfo = getDueBadge(
                                       inst.days_until_due
                                     );
@@ -1607,15 +2023,12 @@ function CustomerDashboard() {
                                         </td>
                                         <td>{formatDate(inst.due_date)}</td>
                                         <td>
-                                          ₹
-                                          {Number(inst.amount || 0).toLocaleString(
-                                            "en-IN"
-                                          )}
+                                          ₹{inst.amount.toLocaleString("en-IN")}
                                         </td>
                                         <td>
                                           {inst.status === "paid" ? (
                                             <span className="cd-w-pill cd-w-under_warranty">
-                                              Paid ({inst.payment_method || "—"})
+                                              Paid ({inst.payment_method})
                                             </span>
                                           ) : (
                                             <span
@@ -1638,7 +2051,6 @@ function CustomerDashboard() {
                     )}
                   </section>
 
-                  {/* Service Bills Payment Table */}
                   <section className="cd-section-card">
                     <div className="cd-section-header">
                       <div>
@@ -1649,7 +2061,7 @@ function CustomerDashboard() {
                       </div>
                     </div>
 
-                    {tickets.filter((t) => t.service_charge !== null && t.service_charge !== undefined).length ===
+                    {tickets.filter((t) => t.service_charge !== null).length ===
                     0 ? (
                       <div className="cd-empty-box">
                         No billed service tickets yet.
@@ -1668,7 +2080,7 @@ function CustomerDashboard() {
                           </thead>
                           <tbody>
                             {tickets
-                              .filter((t) => t.service_charge !== null && t.service_charge !== undefined)
+                              .filter((t) => t.service_charge !== null)
                               .map((t) => (
                                 <tr key={t.id}>
                                   <td>
@@ -1682,7 +2094,7 @@ function CustomerDashboard() {
                                   <td>
                                     <strong>
                                       ₹
-                                      {Number(t.service_charge || 0).toLocaleString(
+                                      {Number(t.service_charge).toLocaleString(
                                         "en-IN"
                                       )}
                                     </strong>
@@ -1690,7 +2102,7 @@ function CustomerDashboard() {
                                   <td>
                                     {t.payment_status === "paid" ? (
                                       <span className="cd-w-pill cd-w-under_warranty">
-                                        Paid ({t.payment_method || "—"})
+                                        Paid ({t.payment_method})
                                       </span>
                                     ) : (
                                       <span className="cd-w-pill cd-w-expired">

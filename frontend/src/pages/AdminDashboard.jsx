@@ -8,8 +8,10 @@ import {
   CheckCircle,
   ChevronDown,
   ChevronUp,
+  Copy,
   CreditCard,
   Droplets,
+  ExternalLink,
   Factory,
   FileText,
   IndianRupee,
@@ -20,7 +22,9 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings2,
   ShieldCheck,
+  Sliders,
   Users,
   Wrench,
 } from "lucide-react";
@@ -28,9 +32,15 @@ import {
 import { apiGet, apiPatch, apiPost } from "../api/client";
 import { servicesList } from "../data/servicesData";
 import PortalNavbar from "../components/PortalNavbar";
+import SparesMultiSelect from "../components/SparesMultiSelect";
 import AdminPaymentsHub from "../components/admin/AdminPaymentsHub";
+import AdminQuotationBuilder from "../components/admin/AdminQuotationBuilder";
+import SparesCatalogManager from "../components/admin/SparesCatalogManager";
 import Footer from "../components/Footer";
 import "./AdminDashboard.css";
+
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5001";
 
 const ADMIN_SECTIONS = {
   tickets: "/admin/tickets",
@@ -76,11 +86,12 @@ function getServiceLabel(serviceId) {
   return found ? found.title : serviceId;
 }
 
-function AdminTicketCard({ ticket, technicians, onSave }) {
+function AdminTicketCard({ ticket, technicians, sparesCatalog, onSave }) {
   const [assignedTechId, setAssignedTechId] = useState(
     ticket.assigned_technician_id ? String(ticket.assigned_technician_id) : ""
   );
   const [status, setStatus] = useState(ticket.status);
+  const [replacedSpareIds, setReplacedSpareIds] = useState([]);
   const [sparesUsed, setSparesUsed] = useState(ticket.spares_used || "");
   const [techNotes, setTechNotes] = useState(ticket.technician_notes || "");
   const [serviceCharge, setServiceCharge] = useState(
@@ -101,12 +112,14 @@ function AdminTicketCard({ ticket, technicians, onSave }) {
       await onSave(ticket.id, {
         assigned_technician_id: assignedTechId || null,
         status,
+        replaced_spare_ids: replacedSpareIds,
         spares_used: sparesUsed,
         technician_notes: techNotes,
         service_charge: serviceCharge === "" ? null : serviceCharge,
         mark_paid: markPaid,
         payment_method: paymentMethod,
       });
+      setReplacedSpareIds([]);
       setMarkPaid(false);
     } finally {
       setSaving(false);
@@ -182,6 +195,19 @@ function AdminTicketCard({ ticket, technicians, onSave }) {
       </div>
 
       <form className="ad-controls-form" onSubmit={handleSubmit}>
+        <div className="ad-field">
+          <label>
+            Replacement Spares (Search &amp; select multiple — auto-syncs to
+            customer dashboard &amp; due dates)
+          </label>
+          <SparesMultiSelect
+            spares={sparesCatalog}
+            selectedIds={replacedSpareIds}
+            onChange={setReplacedSpareIds}
+            preferredCategory={ticket.unit_category || "domestic"}
+          />
+        </div>
+
         <div className="ad-controls-grid">
           <div className="ad-field">
             <label>Assign Technician</label>
@@ -228,10 +254,10 @@ function AdminTicketCard({ ticket, technicians, onSave }) {
           </div>
 
           <div className="ad-field">
-            <label>Spares / Work Done</label>
+            <label>Logged Spares / Work Summary</label>
             <input
               type="text"
-              placeholder="e.g., Sediment + Carbon filter"
+              placeholder="Auto-filled from dropdown or custom notes"
               value={sparesUsed}
               onChange={(e) => setSparesUsed(e.target.value)}
             />
@@ -280,7 +306,8 @@ function AdminTicketCard({ ticket, technicians, onSave }) {
     </article>
   );
 }
-function AdminBookingCard({ booking, technicians, onSave }) {
+
+function AdminBookingCard({ booking, technicians, sparesCatalog, onSave }) {
   const [assignedTechId, setAssignedTechId] = useState(
     booking.assigned_technician_id ? String(booking.assigned_technician_id) : ""
   );
@@ -291,6 +318,9 @@ function AdminBookingCard({ booking, technicians, onSave }) {
       : ""
   );
   const [techNotes, setTechNotes] = useState(booking.technician_notes || "");
+  const [customSpareIds, setCustomSpareIds] = useState(() =>
+    (booking.custom_spares || []).map((s) => s.id)
+  );
   const [saving, setSaving] = useState(false);
 
   async function handleUpdate(registerUnit = false) {
@@ -301,6 +331,7 @@ function AdminBookingCard({ booking, technicians, onSave }) {
         status: registerUnit ? "installed" : status,
         quoted_price: quotedPrice === "" ? null : quotedPrice,
         technician_notes: techNotes,
+        custom_spare_ids: customSpareIds,
         register_unit: registerUnit,
       });
       if (registerUnit) setStatus("installed");
@@ -319,6 +350,12 @@ function AdminBookingCard({ booking, technicians, onSave }) {
               <span className="ad-exchange-pill">
                 <RefreshCw size={12} aria-hidden="true" />
                 Old RO Exchange
+              </span>
+            )}
+            {booking.has_custom_spares && (
+              <span className="ad-cat-pill ad-cat-commercial">
+                <Sliders size={11} aria-hidden="true" />
+                Custom Spares ({booking.custom_spares.length})
               </span>
             )}
             {booking.payment_preference === "seasonal_emi" && (
@@ -385,6 +422,21 @@ function AdminBookingCard({ booking, technicians, onSave }) {
       )}
 
       <div className="ad-controls-form">
+        <div className="ad-field">
+          <label>
+            Custom Unit Spares (Optional — if selected, ONLY these limited spares
+            will be registered on the new unit; leave empty for standard 9-part
+            kit)
+          </label>
+          <SparesMultiSelect
+            spares={sparesCatalog}
+            selectedIds={customSpareIds}
+            onChange={setCustomSpareIds}
+            preferredCategory="domestic"
+            placeholder="Optional: pick only the custom spares included in this cabinet..."
+          />
+        </div>
+
         <div className="ad-controls-grid">
           <div className="ad-field">
             <label>Assign Technician</label>
@@ -471,8 +523,36 @@ function AdminBookingCard({ booking, technicians, onSave }) {
   );
 }
 
-function AdminQuoteCard({ quote, onStatusChange }) {
+function AdminQuoteCard({
+  quote,
+  onStatusChange,
+  onQuotationCreated,
+  onUpdateOfficialQuotation,
+  onNotify,
+  onError,
+}) {
   const [expanded, setExpanded] = useState(false);
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [busyQuotationId, setBusyQuotationId] = useState(null);
+
+  async function handleCopyClientLink(accessToken) {
+    const shareUrl = `${window.location.origin}/quote/${accessToken}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      onNotify("Client Quotation & PO link copied to clipboard.");
+    } catch {
+      onNotify(`Share this client link: ${shareUrl}`);
+    }
+  }
+
+  async function handleQuotationAction(quotationId, payload) {
+    setBusyQuotationId(quotationId);
+    try {
+      await onUpdateOfficialQuotation(quotationId, payload);
+    } finally {
+      setBusyQuotationId(null);
+    }
+  }
 
   return (
     <article className="ad-item-card">
@@ -492,6 +572,12 @@ function AdminQuoteCard({ quote, onStatusChange }) {
             <span className={`ad-pill ad-pill-${quote.status}`}>
               {quote.status.replace("_", " ")}
             </span>
+            {quote.quotations?.length > 0 && (
+              <span className="ad-tag-muted">
+                {quote.quotations.length} Official Quote
+                {quote.quotations.length === 1 ? "" : "s"}
+              </span>
+            )}
           </div>
           <h3>
             {quote.company_name ? `${quote.company_name} — ` : ""}
@@ -638,23 +724,112 @@ function AdminQuoteCard({ quote, onStatusChange }) {
             )}
           </dl>
 
+          {/* Create Official GST Quotation Action / Builder */}
+          {!showBuilder ? (
+            <div className="ad-controls-bottom">
+              <button
+                type="button"
+                className="ad-save-btn"
+                onClick={() => setShowBuilder(true)}
+              >
+                <Plus size={14} aria-hidden="true" />
+                Create Official GST Quotation
+              </button>
+            </div>
+          ) : (
+            <AdminQuotationBuilder
+              quoteRequest={quote}
+              onCancel={() => setShowBuilder(false)}
+              onError={onError}
+              onCreated={async (createdQuotation) => {
+                setShowBuilder(false);
+                await onQuotationCreated(createdQuotation);
+              }}
+            />
+          )}
+
+          {/* Issued Official Quotations & Uploaded Client POs */}
           {quote.quotations?.length > 0 && (
             <div className="ad-linked-quotes">
-              <strong>Official Quotations &amp; POs:</strong>
+              <strong>Official Quotations &amp; Uploaded POs:</strong>
               {quote.quotations.map((oq) => (
                 <div key={oq.id} className="ad-linked-quote-row">
-                  <span>
-                    {oq.quote_number} • ₹
+                  <div>
+                    <strong>{oq.quote_number}</strong> • ₹
                     {Number(oq.grand_total).toLocaleString("en-IN")} •{" "}
-                    {oq.status.replace("_", " ")}
-                    {oq.po_number ? ` • PO #${oq.po_number}` : ""}
-                  </span>
-                  <Link
-                    to={`/quote/${oq.access_token}`}
-                    className="ad-cust-link-pill"
-                  >
-                    Open Quote / PO
-                  </Link>
+                    <span className={`ad-pill ad-pill-${oq.status}`}>
+                      {oq.status.replace("_", " ")}
+                    </span>
+                    {oq.po_number && (
+                      <span>
+                        {" "}
+                        • <strong>PO #{oq.po_number}</strong> (
+                        {formatDate(oq.po_date)})
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="ad-inst-actions">
+                    <Link
+                      to={`/quote/${oq.access_token}`}
+                      className="ad-tiny-btn-primary"
+                    >
+                      <FileText size={12} aria-hidden="true" />
+                      Quote PDF / PO
+                    </Link>
+
+                    <button
+                      type="button"
+                      className="ad-tiny-btn"
+                      onClick={() => handleCopyClientLink(oq.access_token)}
+                    >
+                      <Copy size={12} aria-hidden="true" />
+                      Copy Link
+                    </button>
+
+                    {oq.has_po_file && (
+                      <a
+                        href={`${API_BASE}/api/quotations/${oq.access_token}/po-file`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ad-tiny-btn"
+                      >
+                        <ExternalLink size={12} aria-hidden="true" />
+                        View PO File
+                      </a>
+                    )}
+
+                    {oq.status === "po_received" && (
+                      <button
+                        type="button"
+                        className="ad-tiny-btn-primary"
+                        disabled={busyQuotationId === oq.id}
+                        onClick={() =>
+                          handleQuotationAction(oq.id, { status: "approved" })
+                        }
+                      >
+                        Approve PO
+                      </button>
+                    )}
+
+                    {oq.status !== "completed" && oq.status !== "rejected" && (
+                      <button
+                        type="button"
+                        className="ad-tiny-btn"
+                        disabled={busyQuotationId === oq.id}
+                        onClick={() =>
+                          handleQuotationAction(oq.id, {
+                            convert_to_unit: true,
+                          })
+                        }
+                      >
+                        <CheckCircle size={12} aria-hidden="true" />
+                        {busyQuotationId === oq.id
+                          ? "Registering..."
+                          : "Mark Installed & Register Unit"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -678,13 +853,12 @@ function AdminDashboard() {
   const [errorMessage, setErrorMessage] = useState("");
   const [feedbackBanner, setFeedbackBanner] = useState("");
 
-  // Per-tab status filters
   const [ticketStatusFilter, setTicketStatusFilter] = useState("all");
   const [bookingStatusFilter, setBookingStatusFilter] = useState("all");
   const [quoteStatusFilter, setQuoteStatusFilter] = useState("all");
   const [quoteKindFilter, setQuoteKindFilter] = useState("all");
+  const [showSparesManager, setShowSparesManager] = useState(false);
 
-  // Customer Register states
   const [customerQuery, setCustomerQuery] = useState("");
   const [searchingCustomers, setSearchingCustomers] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
@@ -730,7 +904,7 @@ function AdminDashboard() {
   const flashSuccess = useCallback((message) => {
     setErrorMessage("");
     setFeedbackBanner(message);
-    setTimeout(() => setFeedbackBanner(""), 4000);
+    setTimeout(() => setFeedbackBanner(""), 4500);
   }, []);
 
   if (isInvalidSection) {
@@ -746,7 +920,7 @@ function AdminDashboard() {
     try {
       await apiPatch(`/api/admin/service-requests/${ticketId}`, payload);
       await refreshOverview();
-      flashSuccess("Service ticket updated.");
+      flashSuccess("Service ticket & replaced spares synced.");
     } catch (error) {
       setErrorMessage(error.message);
     }
@@ -758,7 +932,9 @@ function AdminDashboard() {
       await refreshOverview();
       flashSuccess(
         res.registered_unit
-          ? "Booking marked installed and new RO unit (with default spare warranties & 1-yr AMC) registered."
+          ? `Booking marked installed and new RO unit registered with ${
+              res.registered_unit.components?.length || 0
+            } spare(s).`
           : "Booking updated."
       );
     } catch (error) {
@@ -771,6 +947,23 @@ function AdminDashboard() {
       await apiPatch(`/api/admin/quotes/${quoteId}`, { status: nextStatus });
       await refreshOverview();
       flashSuccess("Quotation status updated.");
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  }
+
+  async function handleQuotationCreated(createdQuotation) {
+    await refreshOverview();
+    flashSuccess(
+      `Published ${createdQuotation.quote_number}. Use 'Copy Link' to share with the client for PDF review & online PO upload.`
+    );
+  }
+
+  async function handleUpdateOfficialQuotation(quotationId, payload) {
+    try {
+      const res = await apiPatch(`/api/admin/quotations/${quotationId}`, payload);
+      await refreshOverview();
+      flashSuccess(res.message || "Official quotation updated.");
     } catch (error) {
       setErrorMessage(error.message);
     }
@@ -829,6 +1022,7 @@ function AdminDashboard() {
 
   const stats = overview?.stats || {};
   const technicians = overview?.technicians || [];
+  const sparesCatalog = overview?.spares_catalog || [];
   const tickets = overview?.service_requests || [];
   const bookings = overview?.bookings || [];
   const quotes = overview?.quote_requests || [];
@@ -961,7 +1155,6 @@ function AdminDashboard() {
             />
           ) : (
             <>
-              {/* KPI Metrics Bar */}
               <section className="ad-kpi-grid">
                 <div className="ad-kpi-card">
                   <span>Open Tickets</span>
@@ -994,7 +1187,6 @@ function AdminDashboard() {
                 </div>
               </section>
 
-              {/* Work Desk Sub-Tabs */}
               <nav className="ad-tabs" aria-label="Work Desk sections">
                 <button
                   type="button"
@@ -1042,22 +1234,44 @@ function AdminDashboard() {
               {activeTab === "tickets" && (
                 <section className="ad-panel">
                   <div className="ad-panel-head">
-                    <h2>Service Tickets Queue</h2>
-                    <div className="ad-filter-bar">
-                      {["all", ...TICKET_STATUSES].map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          className={`ad-filter-chip ${
-                            ticketStatusFilter === st ? "active" : ""
-                          }`}
-                          onClick={() => setTicketStatusFilter(st)}
-                        >
-                          {st.replace("_", " ")}
-                        </button>
-                      ))}
+                    <div>
+                      <h2>Service Tickets Queue</h2>
+                      <div className="ad-filter-bar ad-kind-bar">
+                        {["all", ...TICKET_STATUSES].map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            className={`ad-filter-chip ${
+                              ticketStatusFilter === st ? "active" : ""
+                            }`}
+                            onClick={() => setTicketStatusFilter(st)}
+                          >
+                            {st.replace("_", " ")}
+                          </button>
+                        ))}
+                      </div>
                     </div>
+
+                    <button
+                      type="button"
+                      className="ad-secondary-btn"
+                      onClick={() => setShowSparesManager((prev) => !prev)}
+                    >
+                      <Settings2 size={15} aria-hidden="true" />
+                      {showSparesManager
+                        ? "Close Spares Manager"
+                        : `Manage Spares List (${sparesCatalog.length})`}
+                    </button>
                   </div>
+
+                  {showSparesManager && (
+                    <SparesCatalogManager
+                      spares={sparesCatalog}
+                      onUpdated={refreshOverview}
+                      onNotify={flashSuccess}
+                      onError={setErrorMessage}
+                    />
+                  )}
 
                   {filteredTickets.length === 0 ? (
                     <div className="ad-empty">
@@ -1067,9 +1281,10 @@ function AdminDashboard() {
                     <div className="ad-stack">
                       {filteredTickets.map((ticket) => (
                         <AdminTicketCard
-                          key={`${ticket.id}-${ticket.status}-${ticket.assigned_technician_id}-${ticket.payment_status}`}
+                          key={`${ticket.id}-${ticket.status}-${ticket.assigned_technician_id}-${ticket.payment_status}-${ticket.spares_used || ""}`}
                           ticket={ticket}
                           technicians={technicians}
+                          sparesCatalog={sparesCatalog}
                           onSave={handleSaveTicket}
                         />
                       ))}
@@ -1078,7 +1293,7 @@ function AdminDashboard() {
                 </section>
               )}
 
-              {/* TAB 2: Bookings (With Matching Status Filters) */}
+              {/* TAB 2: Bookings */}
               {activeTab === "bookings" && (
                 <section className="ad-panel">
                   <div className="ad-panel-head">
@@ -1107,9 +1322,10 @@ function AdminDashboard() {
                     <div className="ad-stack">
                       {filteredBookings.map((booking) => (
                         <AdminBookingCard
-                          key={`${booking.id}-${booking.status}-${booking.quoted_price}`}
+                          key={`${booking.id}-${booking.status}-${booking.quoted_price}-${booking.assigned_technician_id}-${booking.technician_notes || ""}-${(booking.custom_spares || []).length}`}
                           booking={booking}
                           technicians={technicians}
+                          sparesCatalog={sparesCatalog}
                           onSave={handleSaveBooking}
                         />
                       ))}
@@ -1118,7 +1334,7 @@ function AdminDashboard() {
                 </section>
               )}
 
-              {/* TAB 3: Quotes & Demos (With Status + Kind Filters) */}
+              {/* TAB 3: Quotes & Demos */}
               {activeTab === "quotes" && (
                 <section className="ad-panel">
                   <div className="ad-panel-head">
@@ -1168,9 +1384,15 @@ function AdminDashboard() {
                     <div className="ad-stack">
                       {filteredQuotes.map((quote) => (
                         <AdminQuoteCard
-                          key={`${quote.id}-${quote.status}`}
+                          key={`${quote.id}-${quote.status}-${(quote.quotations || []).length}`}
                           quote={quote}
                           onStatusChange={handleQuoteStatus}
+                          onQuotationCreated={handleQuotationCreated}
+                          onUpdateOfficialQuotation={
+                            handleUpdateOfficialQuotation
+                          }
+                          onNotify={flashSuccess}
+                          onError={setErrorMessage}
                         />
                       ))}
                     </div>

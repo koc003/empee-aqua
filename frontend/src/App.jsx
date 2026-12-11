@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
+import AdminCustomerDetail from "./pages/AdminCustomerDetail";
 import AdminDashboard from "./pages/AdminDashboard";
 import BookDemo from "./pages/BookDemo";
 import BookNow from "./pages/BookNow";
@@ -10,9 +11,9 @@ import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
 import ProductDetails from "./pages/ProductDetails";
 import Products from "./pages/Products";
+import QuotePortal from "./pages/QuotePortal";
 import RequestQuote from "./pages/RequestQuote";
 import TechnicianDashboard from "./pages/TechnicianDashboard";
-import AdminCustomerDetail from "./pages/AdminCustomerDetail";
 import "./App.css";
 
 function App() {
@@ -25,6 +26,7 @@ function App() {
       <Route path="/book-demo" element={<BookDemo />} />
       <Route path="/book-service" element={<BookService />} />
       <Route path="/request-quote" element={<RequestQuote />} />
+      <Route path="/quote/:token" element={<QuotePortal />} />
       <Route path="/login" element={<Login />} />
 
       {/* Customer Portal */}
@@ -44,10 +46,26 @@ function App() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/dashboard/:section/:subaction"
+        element={
+          <ProtectedRoute allowedRoles={["customer"]}>
+            <CustomerDashboard />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Technician Field Portal */}
       <Route
         path="/technician"
+        element={
+          <ProtectedRoute allowedRoles={["technician"]}>
+            <TechnicianDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/technician/:section"
         element={
           <ProtectedRoute allowedRoles={["technician"]}>
             <TechnicianDashboard />

@@ -3,16 +3,19 @@ from .config import Config
 from .extensions import cors, db, jwt, migrate
 from .routes.admin import admin_bp
 from .routes.auth import auth_bp
+from .routes.billing import billing_bp
 from .routes.customer import customer_bp
 from .routes.health import health_bp
 from .routes.public import public_bp
+from .routes.quotations import quotations_bp
+from .routes.spares import spares_bp
 from .routes.technician import technician_bp
-from .routes.billing import billing_bp
+
 
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
-    app.register_blueprint(billing_bp)
+
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
@@ -33,5 +36,8 @@ def create_app(config_class=Config):
     app.register_blueprint(customer_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(technician_bp)
+    app.register_blueprint(billing_bp)
+    app.register_blueprint(spares_bp)
+    app.register_blueprint(quotations_bp)
 
     return app

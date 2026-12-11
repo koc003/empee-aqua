@@ -3,6 +3,7 @@ from .customer import Customer, CustomerUnit, UnitComponent
 from .operations import Payment, ServiceRequest
 from .leads import Booking, ContactEnquiry, Quotation, QuoteRequest
 from .billing import EmiInstallment, EmiPlan, ProductEmiOffer
+from .spares import SpareCatalogItem
 
 __all__ = [
     "User",
@@ -19,4 +20,5 @@ __all__ = [
     "ProductEmiOffer",
     "EmiPlan",
     "EmiInstallment",
+    "SpareCatalogItem",
 ]

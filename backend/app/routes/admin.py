@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 
@@ -14,6 +15,7 @@ from ..models import (
     Payment,
     QuoteRequest,
     ServiceRequest,
+    SpareCatalogItem,
     UnitComponent,
     User,
 )
@@ -23,6 +25,10 @@ from ..utils.ro_defaults import (
     add_months,
     build_default_domestic_components,
     recalculate_unit_schedules,
+)
+from ..utils.spare_sync import (
+    apply_replaced_spares_to_ticket,
+    resolve_custom_spares_snapshots,
 )
 from .public import clean_str, normalize_phone, parse_iso_date
 
@@ -47,6 +53,7 @@ VALID_COMPONENT_TYPES = {
     "pump",
     "electrical",
     "commercial_spare",
+    "accessory",
 }
 
 
@@ -86,6 +93,55 @@ def serialize_admin_ticket(ticket: ServiceRequest) -> dict:
         data["paid_amount"] = 0.0
 
     return data
+
+
+def build_unit_components_from_custom_spares(
+    unit: CustomerUnit, custom_spares: list[dict], install_dt: date
+) -> list[dict]:
+    """
+    Converts a booking's custom spare list into UnitComponent rows so a custom-built
+    RO unit tracks ONLY those limited requested spares.
+    """
+    rows = []
+    for sp in custom_spares:
+        comp_type = sp.get("component_type") or "accessory"
+        w_months = int(sp.get("default_warranty_months") or 0)
+        w_provider = sp.get("warranty_provider") or (
+            "empee_aqua" if w_months > 0 else "none"
+        )
+        w_end = add_months(install_dt, w_months) if w_months > 0 else None
+
+        due_months = sp.get("default_due_months")
+        if comp_type == "pre_filter":
+            if (
+                "yarn" in sp.get("name", "").lower()
+                or "aquaguard" in sp.get("name", "").lower()
+            ):
+                unit.pre_filter_type = "yarn_special"
+            else:
+                unit.pre_filter_type = "normal_spun"
+            unit.pre_filter_last_changed = install_dt
+            next_due = None
+        elif due_months and int(due_months) > 0:
+            next_due = add_months(install_dt, int(due_months))
+        else:
+            next_due = None
+
+        rows.append(
+            {
+                "component_name": sp["name"],
+                "component_type": comp_type,
+                "manufacturer": unit.brand or "Empee Aqua",
+                "installed_date": install_dt,
+                "warranty_months": w_months,
+                "warranty_end": w_end,
+                "warranty_provider": w_provider,
+                "unit_cost": sp.get("default_cost"),
+                "next_due_date": next_due,
+                "notes": "Custom build configuration",
+            }
+        )
+    return rows
 
 
 @admin_bp.get("/overview")
@@ -146,6 +202,11 @@ def get_admin_overview():
         .all()
     )
     customers = Customer.query.order_by(Customer.created_at.desc()).limit(100).all()
+    spares_catalog = (
+        SpareCatalogItem.query.filter_by(is_active=True)
+        .order_by(SpareCatalogItem.name.asc())
+        .all()
+    )
 
     return (
         jsonify(
@@ -160,6 +221,7 @@ def get_admin_overview():
                     "collected_revenue": float(total_revenue_raw or 0),
                 },
                 "technicians": [tech.to_dict() for tech in technicians],
+                "spares_catalog": [s.to_dict() for s in spares_catalog],
                 "service_requests": [serialize_admin_ticket(t) for t in tickets],
                 "bookings": [b.to_dict() for b in bookings],
                 "quote_requests": [
@@ -291,6 +353,10 @@ def update_service_request(ticket_id: int):
             return jsonify({"error": err}), 400
         ticket.service_charge = charge
 
+    raw_spare_ids = data.get("replaced_spare_ids")
+    if isinstance(raw_spare_ids, list) and len(raw_spare_ids) > 0:
+        apply_replaced_spares_to_ticket(ticket, raw_spare_ids)
+
     if data.get("mark_paid"):
         method = clean_str(data.get("payment_method")).lower() or "upi"
         if method not in VALID_PAYMENT_METHODS:
@@ -357,6 +423,10 @@ def update_booking(booking_id: int):
 
     if "notes" in data:
         booking.notes = clean_str(data.get("notes")) or None
+
+    if "custom_spare_ids" in data:
+        snapshots = resolve_custom_spares_snapshots(data.get("custom_spare_ids"))
+        booking.custom_spares_json = json.dumps(snapshots) if snapshots else None
 
     if "assigned_technician_id" in data:
         tech_id_raw = data.get("assigned_technician_id")
@@ -440,7 +510,16 @@ def update_booking(booking_id: int):
         db.session.add(registered_unit)
         db.session.flush()
 
-        for row in build_default_domestic_components(registered_unit, today):
+        custom_spares = booking.get_custom_spares()
+        component_rows = (
+            build_unit_components_from_custom_spares(
+                registered_unit, custom_spares, today
+            )
+            if custom_spares
+            else build_default_domestic_components(registered_unit, today)
+        )
+
+        for row in component_rows:
             db.session.add(UnitComponent(unit_id=registered_unit.id, **row))
         db.session.flush()
         db.session.refresh(registered_unit)
@@ -616,7 +695,6 @@ def add_customer_unit(customer_id: int):
     is_new_unit = bool(data.get("is_new_unit", True))
     auto_populate_spares = bool(data.get("auto_populate_spares", True))
 
-    # Commercial units have NO AMC or household pre-filter concept
     if category == "commercial":
         amc_status = "none"
         amc_expiry = None
@@ -681,7 +759,6 @@ def add_customer_unit(customer_id: int):
 
     if category == "domestic" and auto_populate_spares:
         for row in build_default_domestic_components(unit, effective_install):
-            # Older units carry no warranty even on standard parts unless edited manually
             if not is_new_unit:
                 row["warranty_months"] = 0
                 row["warranty_end"] = None
@@ -894,7 +971,6 @@ def update_or_replace_component(component_id: int):
     if "notes" in data:
         comp.notes = clean_str(data.get("notes")) or None
 
-    # Recompute warranty end from installed_date & warranty_months
     if comp.installed_date and comp.warranty_months > 0:
         comp.warranty_end = add_months(comp.installed_date, comp.warranty_months)
     else:

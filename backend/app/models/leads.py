@@ -10,7 +10,8 @@ def utc_now():
 
 class Booking(db.Model):
     """
-    Captures direct Domestic RO installation bookings from /book-now.
+    Captures direct Domestic RO installation bookings from /book-now
+    as well as authenticated customer bookings with optional custom spare requests.
     """
 
     __tablename__ = "bookings"
@@ -40,6 +41,9 @@ class Booking(db.Model):
     quoted_price = db.Column(db.Numeric(10, 2), nullable=True)
     notes = db.Column(db.Text, nullable=True)
 
+    # Optional list of requested custom spares (JSON array of SpareCatalogItem snapshots)
+    custom_spares_json = db.Column(db.Text, nullable=True)
+
     # "pending" | "confirmed" | "installed" | "cancelled"
     status = db.Column(db.String(25), nullable=False, default="pending", index=True)
     assigned_technician_id = db.Column(db.Integer, index=True, nullable=True)
@@ -53,11 +57,18 @@ class Booking(db.Model):
         viewonly=True,
     )
     payments = db.relationship("Payment", back_populates="booking")
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
-    payments = db.relationship("Payment", back_populates="booking")
+    def get_custom_spares(self) -> list[dict]:
+        if not self.custom_spares_json:
+            return []
+        try:
+            parsed = json.loads(self.custom_spares_json)
+            return parsed if isinstance(parsed, list) else []
+        except (TypeError, ValueError):
+            return []
 
     def to_dict(self) -> dict:
+        custom_spares = self.get_custom_spares()
         return {
             "id": self.id,
             "booking_ref": self.booking_ref,
@@ -79,6 +90,8 @@ class Booking(db.Model):
                 float(self.quoted_price) if self.quoted_price is not None else None
             ),
             "notes": self.notes,
+            "custom_spares": custom_spares,
+            "has_custom_spares": len(custom_spares) > 0,
             "status": self.status,
             "assigned_technician_id": self.assigned_technician_id,
             "assigned_technician_name": (

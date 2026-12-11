@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, timezone
 
 from ..extensions import db
@@ -6,6 +7,33 @@ from ..utils.ro_defaults import PRE_FILTER_CONFIG, get_pre_filter_interval_month
 
 def utc_now():
     return datetime.now(timezone.utc)
+
+
+def _clean_str(value) -> str:
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _normalize_phone(raw_phone) -> str | None:
+    digits = re.sub(r"\D", "", _clean_str(raw_phone))
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if len(digits) == 10 and digits[0] in "6789":
+        return digits
+    return None
+
+
+def _parse_iso_date(raw_date) -> tuple[date | None, str | None]:
+    text = _clean_str(raw_date)
+    if not text:
+        return None, None
+    try:
+        return date.fromisoformat(text), None
+    except ValueError:
+        return None, "Invalid date format. Expected YYYY-MM-DD."
 
 
 class Customer(db.Model):
@@ -60,7 +88,9 @@ class Customer(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
         if include_units:
-            data["units"] = [unit.to_dict(include_components=True) for unit in self.units]
+            data["units"] = [
+                unit.to_dict(include_components=True) for unit in self.units
+            ]
         return data
 
 
@@ -199,7 +229,7 @@ class UnitComponent(db.Model):
     )
 
     component_name = db.Column(db.String(120), nullable=False)
-    # "pre_filter" | "filter" | "membrane" | "pump" | "electrical" | "commercial_spare"
+    # "pre_filter" | "filter" | "membrane" | "pump" | "electrical" | "commercial_spare" | "accessory"
     component_type = db.Column(db.String(30), nullable=False, default="filter")
     manufacturer = db.Column(db.String(100), nullable=True)
     serial_number = db.Column(db.String(80), nullable=True)

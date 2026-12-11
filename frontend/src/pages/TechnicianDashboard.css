@@ -1,11 +1,11 @@
 .td-page {
-  min-height: calc(100vh - 82px);
-  padding: 36px 5% 80px;
+  min-height: calc(100vh - 74px);
+  padding: 34px 5% 80px;
   background: #f5f9fc;
 }
 
 .td-container {
-  max-width: 920px;
+  max-width: 960px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -42,7 +42,9 @@
 
 .td-hero p {
   margin-top: 5px;
+  max-width: 640px;
   font-size: 13.5px;
+  line-height: 1.55;
   color: #526779;
 }
 
@@ -106,11 +108,15 @@
 
 .td-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .td-tab {
-  padding: 10px 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
   border-radius: 10px;
   border: 1px solid #d7e5f0;
   background: #ffffff;
@@ -119,6 +125,11 @@
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.td-tab:hover {
+  border-color: #0877c9;
+  color: #0877c9;
 }
 
 .td-tab.active {
@@ -150,8 +161,9 @@
 
 .td-badges {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .td-ref {
@@ -160,7 +172,9 @@
   color: #0877c9;
 }
 
-.td-cat-pill {
+.td-cat-pill,
+.td-amc-pill,
+.td-exchange-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -181,6 +195,16 @@
   color: #5b21b6;
 }
 
+.td-amc-pill {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.td-exchange-badge {
+  background: #fef3c7;
+  color: #92400e;
+}
+
 .td-job-top h3 {
   margin-top: 6px;
   font-size: 17px;
@@ -195,17 +219,20 @@
   text-transform: capitalize;
 }
 
-.td-status-assigned {
+.td-status-assigned,
+.td-status-pending {
   background: #fffbeb;
   color: #b45309;
 }
 
-.td-status-in_progress {
+.td-status-in_progress,
+.td-status-confirmed {
   background: #e8f4ff;
   color: #0877c9;
 }
 
-.td-status-completed {
+.td-status-completed,
+.td-status-installed {
   background: #ecfdf5;
   color: #065f46;
 }
@@ -263,6 +290,18 @@
   gap: 6px;
 }
 
+.td-install-info {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: #f4f9fe;
+  font-size: 13px;
+  color: #102a43;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .td-completed-summary {
   margin-top: 14px;
   padding: 13px 15px;
@@ -300,6 +339,75 @@
   cursor: pointer;
 }
 
+/* Replaced Filters Checklist */
+
+.td-spares-checklist {
+  padding: 14px;
+  border-radius: 11px;
+  background: #f4f9fe;
+  border: 1px solid #d5e7f7;
+}
+
+.td-checklist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: #102a43;
+}
+
+.td-checklist-head span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #0877c9;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.td-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.td-check-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid #d5e2ec;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.td-check-chip.selected {
+  border-color: #0877c9;
+  background: #e8f4ff;
+}
+
+.td-check-chip input {
+  margin-top: 3px;
+}
+
+.td-check-chip span {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #102a43;
+}
+
+.td-check-chip small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #627d98;
+}
+
 .td-form-grid {
   display: grid;
   grid-template-columns: 2fr 1fr;
@@ -320,7 +428,8 @@
 
 .td-field input,
 .td-field textarea,
-.td-payment-row select {
+.td-payment-row select,
+.td-pay-amount-input {
   padding: 10px 12px;
   border: 1px solid #d5e2ec;
   border-radius: 8px;
@@ -330,10 +439,14 @@
   background: #ffffff;
 }
 
+.td-pay-amount-input {
+  width: 130px;
+}
+
 .td-payment-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -373,6 +486,11 @@
   color: #102a43;
 }
 
+.td-secondary-btn:hover {
+  border-color: #0877c9;
+  color: #0877c9;
+}
+
 .td-complete-btn {
   flex: 1;
   border: 1px solid #065f46;
@@ -384,8 +502,64 @@
   background: #044e3a;
 }
 
+/* Technician Profile */
+
+.td-profile-card {
+  padding: 26px;
+  background: #ffffff;
+  border: 1px solid #e5edf4;
+  border-radius: 16px;
+}
+
+.td-profile-card h2 {
+  font-size: 19px;
+  color: #102a43;
+}
+
+.td-profile-card p {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: #627d98;
+}
+
+.td-profile-grid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.td-profile-grid div {
+  padding: 14px 16px;
+  border-radius: 11px;
+  background: #f8fbfd;
+  border: 1px solid #e5edf4;
+}
+
+.td-profile-grid dt {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #627d98;
+}
+
+.td-profile-grid dd {
+  margin-top: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #102a43;
+}
+
+.td-cap {
+  text-transform: capitalize;
+}
+
 @media (max-width: 650px) {
-  .td-stats-grid {
+  .td-stats-grid,
+  .td-profile-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

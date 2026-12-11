@@ -1,7 +1,13 @@
 from datetime import date, timedelta
 from app import create_app
 from app.extensions import db
-from app.models import Customer, CustomerUnit, UnitComponent, User
+from app.models import (
+    Customer,
+    CustomerUnit,
+    SpareCatalogItem,
+    UnitComponent,
+    User,
+)
 from app.utils.ro_defaults import (
     add_months,
     build_default_domestic_components,
@@ -9,6 +15,215 @@ from app.utils.ro_defaults import (
 )
 
 app = create_app()
+
+DEFAULT_SPARES_CATALOG = [
+    # Domestic & Common Spares
+    {
+        "name": "FR (Flow Restrictor)",
+        "category": "both",
+        "component_type": "accessory",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+    },
+    {
+        "name": "External Pre-Filter (Normal Spun)",
+        "category": "domestic",
+        "component_type": "pre_filter",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+        "default_cost": 150,
+    },
+    {
+        "name": "External Pre-Filter (Aquaguard / Yarn Spun Cartridge)",
+        "category": "domestic",
+        "component_type": "pre_filter",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+        "default_due_months": 12,
+        "default_cost": 450,
+    },
+    {
+        "name": "Sediment Filter",
+        "category": "domestic",
+        "component_type": "filter",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+        "default_due_months": 12,
+    },
+    {
+        "name": "Pre/Post-Carbon Filter",
+        "category": "domestic",
+        "component_type": "filter",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+        "default_due_months": 12,
+    },
+    {
+        "name": "Mineral Cartridge",
+        "category": "domestic",
+        "component_type": "filter",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+        "default_due_months": 12,
+    },
+    {
+        "name": "RO Membrane",
+        "category": "domestic",
+        "component_type": "membrane",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+    },
+    {
+        "name": "Booster Pump",
+        "category": "domestic",
+        "component_type": "pump",
+        "default_warranty_months": 24,
+        "warranty_provider": "empee_aqua",
+    },
+    {
+        "name": "Power Adapter (SMPS)",
+        "category": "domestic",
+        "component_type": "electrical",
+        "default_warranty_months": 6,
+        "warranty_provider": "empee_aqua",
+    },
+    {
+        "name": "Solenoid Valve (SV)",
+        "category": "domestic",
+        "component_type": "electrical",
+        "default_warranty_months": 6,
+        "warranty_provider": "empee_aqua",
+    },
+    {
+        "name": "Float & Switch",
+        "category": "domestic",
+        "component_type": "electrical",
+        "default_warranty_months": 6,
+        "warranty_provider": "empee_aqua",
+    },
+    {
+        "name": "TDS Controller",
+        "category": "domestic",
+        "component_type": "accessory",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+    },
+    {
+        "name": "UV Lamp",
+        "category": "domestic",
+        "component_type": "electrical",
+        "default_warranty_months": 6,
+        "warranty_provider": "empee_aqua",
+    },
+    {
+        "name": "UV Choke / Ballast",
+        "category": "domestic",
+        "component_type": "electrical",
+        "default_warranty_months": 6,
+        "warranty_provider": "empee_aqua",
+    },
+    {
+        "name": "Inline UF Filter",
+        "category": "domestic",
+        "component_type": "filter",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+        "default_due_months": 12,
+    },
+    {
+        "name": "Membrane Housing",
+        "category": "domestic",
+        "component_type": "accessory",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+    },
+    {
+        "name": "RO Tap / Faucet",
+        "category": "domestic",
+        "component_type": "accessory",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+    },
+    {
+        "name": "RO Tubing & Elbow Fittings",
+        "category": "both",
+        "component_type": "accessory",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+    },
+    # Commercial Plant Spares (Direct Manufacturer Warranty)
+    {
+        "name": "4040 RO Membrane (Commercial)",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 12,
+        "warranty_provider": "manufacturer",
+    },
+    {
+        "name": "8040 RO Membrane (Commercial)",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 12,
+        "warranty_provider": "manufacturer",
+    },
+    {
+        "name": "High-Pressure Pump (Commercial)",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 12,
+        "warranty_provider": "manufacturer",
+    },
+    {
+        "name": "Raw Water Pump (Commercial)",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 12,
+        "warranty_provider": "manufacturer",
+    },
+    {
+        "name": "20-inch Jumbo Spun Filter",
+        "category": "commercial",
+        "component_type": "filter",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+        "default_due_months": 3,
+    },
+    {
+        "name": "FRP Pressure Vessel",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 12,
+        "warranty_provider": "manufacturer",
+    },
+    {
+        "name": "Multiport Valve (MPV)",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 12,
+        "warranty_provider": "manufacturer",
+    },
+    {
+        "name": "Antiscalant Dosing Pump",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 12,
+        "warranty_provider": "manufacturer",
+    },
+    {
+        "name": "Commercial Control Panel",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 12,
+        "warranty_provider": "manufacturer",
+    },
+    {
+        "name": "Pressure Gauge / Rotameter",
+        "category": "commercial",
+        "component_type": "commercial_spare",
+        "default_warranty_months": 0,
+        "warranty_provider": "none",
+    },
+]
 
 
 def seed_database():
@@ -90,9 +305,10 @@ def seed_database():
                 .first()
             )
 
-        # Backfill Empee Aqua default components on the active domestic unit if missing
         if active_unit and len(active_unit.components) == 0:
-            base_install = active_unit.install_date or (date.today() - timedelta(days=100))
+            base_install = active_unit.install_date or (
+                date.today() - timedelta(days=100)
+            )
             active_unit.household_members = active_unit.household_members or 4
             active_unit.pre_filter_type = active_unit.pre_filter_type or "normal_spun"
             active_unit.pre_filter_last_changed = (
@@ -106,8 +322,13 @@ def seed_database():
             db.session.refresh(active_unit)
             recalculate_unit_schedules(active_unit)
 
+        # 4. Seed Master Spares Catalog (idempotent)
+        for item in DEFAULT_SPARES_CATALOG:
+            if not SpareCatalogItem.query.filter_by(name=item["name"]).first():
+                db.session.add(SpareCatalogItem(**item))
+
         db.session.commit()
-        print("Seeded accounts and backfilled default component warranties successfully.")
+        print("Seeded accounts, unit components, and master spares catalog successfully.")
 
 
 if __name__ == "__main__":
