@@ -12,7 +12,7 @@ import {
   Send,
 } from "lucide-react";
 
-import { businessInfo } from "../../data/businessInfo";
+import { useSiteData } from "../../context/useSiteData";
 import { apiPost } from "../../api/client";
 import "./Contact.css";
 
@@ -25,6 +25,7 @@ const INITIAL_FORM_STATE = {
 };
 
 function Contact() {
+  const { businessInfo } = useSiteData();
   const [formData, setFormData] = useState(INITIAL_FORM_STATE);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");

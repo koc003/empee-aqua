@@ -12,13 +12,14 @@ import {
 } from "lucide-react";
 
 import { servicesList } from "../data/servicesData";
-import { businessInfo } from "../data/businessInfo";
+import { useSiteData } from "../context/useSiteData";
 import { apiPost } from "../api/client";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import "./BookService.css";
 
 function BookService() {
+  const { businessInfo } = useSiteData();
   const [viewMode, setViewMode] = useState("gateway"); // "gateway" | "guest"
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -43,6 +44,9 @@ function BookService() {
   }, [viewMode]);
 
   const today = new Date().toLocaleDateString("en-CA");
+  const minVisitCharge = businessInfo?.minVisitCharge ?? 300;
+  const localCity = businessInfo?.city || "Hosur";
+  const shortName = businessInfo?.shortName || "Empee Aqua";
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -130,10 +134,9 @@ function BookService() {
               <h1>Service Request Logged</h1>
 
               <p className="bs-success-lead">
-                Your guest service ticket has been saved with{" "}
-                {businessInfo.shortName}&apos;s service desk. Please note your
-                ticket reference below — our team will call you to confirm the
-                technician visit.
+                Your guest service ticket has been saved with {shortName}&apos;s
+                service desk. Please note your ticket reference below — our team
+                will call you to confirm the technician visit.
               </p>
 
               <dl className="bs-confirmation-grid">
@@ -185,13 +188,13 @@ function BookService() {
               <div className="bs-heading">
                 <div className="bs-tag">
                   <Droplets size={15} aria-hidden="true" />
-                  EMPEE AQUA SERVICE DESK
+                  {shortName.toUpperCase()} SERVICE DESK
                 </div>
 
                 <h1>Get RO Service &amp; Maintenance</h1>
 
                 <p>
-                  Already an Empee Aqua customer? Sign in to request service
+                  Already an {shortName} customer? Sign in to request service
                   directly from your registered RO units. First time booking
                   online? You can submit a guest service request in under a
                   minute.
@@ -205,7 +208,7 @@ function BookService() {
                   </div>
 
                   <span className="bs-choice-eyebrow">
-                    EXISTING EMPEE AQUA CUSTOMER
+                    EXISTING {shortName.toUpperCase()} CUSTOMER
                   </span>
 
                   <h2>Sign In to Your Customer Account</h2>
@@ -259,7 +262,7 @@ function BookService() {
 
                   <ul className="bs-choice-benefits">
                     <li>No account required to raise a repair or filter call</li>
-                    <li>Supports both Empee Aqua and other RO brands</li>
+                    <li>Supports both {shortName} and other RO brands</li>
                     <li>Our team calls to verify details and confirm the visit</li>
                   </ul>
 
@@ -489,10 +492,10 @@ function BookService() {
 
                 <p className="bs-notice">
                   <strong>Minimum Service Charge:</strong> A minimum visit
-                  charge of <strong>₹300</strong> applies within local Hosur
-                  (varies by distance/location), excluding replaced spares or
-                  filters. Preferred slots are confirmed over call before
-                  technician dispatch.
+                  charge of <strong>₹{minVisitCharge}</strong> applies within
+                  local {localCity} (varies by distance/location), excluding
+                  replaced spares or filters. Preferred slots are confirmed over
+                  call before technician dispatch.
                 </p>
 
                 <button

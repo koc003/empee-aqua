@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { apiGet, apiPatch, apiPost, apiPut } from "../../api/client";
-import { domesticProducts } from "../../data/domesticProducts";
+import { useSiteData } from "../../context/useSiteData";
 import { servicesList } from "../../data/servicesData";
 
 function formatDate(isoString) {
@@ -592,7 +592,8 @@ function SeasonalOfferRow({ product, existingOffer, onSaveOffer }) {
 }
 
 function AdminPaymentsHub({ onNotify, onError, onParentRefresh }) {
-  const [paySubTab, setPaySubTab] = useState("service"); // "service" | "units"
+  const { domesticProducts } = useSiteData();
+  const [paySubTab, setPaySubTab] = useState("service");
   const [servicePayFilter, setServicePayFilter] = useState("pending");
   const [bookingPayFilter, setBookingPayFilter] = useState("pending");
 
@@ -670,7 +671,7 @@ function AdminPaymentsHub({ onNotify, onError, onParentRefresh }) {
     }
   }
 
-function openEmiFormForBooking(booking) {
+  function openEmiFormForBooking(booking) {
     onError("");
     setLinkedBookingMeta({
       booking_ref: booking.booking_ref,
@@ -779,7 +780,6 @@ function openEmiFormForBooking(booking) {
 
   return (
     <div className="ad-payments-wrap">
-      {/* Payments Summary Strip */}
       <section className="ad-pay-kpi-grid">
         <div className="ad-kpi-card ad-kpi-revenue">
           <span>Total Collected</span>
@@ -813,7 +813,6 @@ function openEmiFormForBooking(booking) {
         </div>
       </section>
 
-      {/* Sub-Tabs: Service Payments vs Bookings / New Units & EMIs */}
       <div className="ad-pay-subtabs">
         <button
           type="button"
@@ -843,7 +842,6 @@ function openEmiFormForBooking(booking) {
         </button>
       </div>
 
-      {/* SUB-TAB 1: SERVICE PAYMENTS */}
       {paySubTab === "service" && (
         <section className="ad-panel">
           <div className="ad-panel-head">
@@ -887,10 +885,8 @@ function openEmiFormForBooking(booking) {
         </section>
       )}
 
-      {/* SUB-TAB 2: BOOKINGS / NEW UNITS / 0% EMIS / SEASONAL OFFERS */}
       {paySubTab === "units" && (
         <div className="ad-stack">
-          {/* Active & Completed 0% EMI Plans */}
           <section className="ad-panel">
             <div className="ad-panel-head">
               <div>
@@ -903,7 +899,10 @@ function openEmiFormForBooking(booking) {
               <button
                 type="button"
                 className="ad-save-btn"
-                onClick={() => { setShowEmiForm((prev) => !prev); setLinkedBookingMeta(null); }}
+                onClick={() => {
+                  setShowEmiForm((prev) => !prev);
+                  setLinkedBookingMeta(null);
+                }}
               >
                 <Plus size={15} aria-hidden="true" />
                 {showEmiForm ? "Close EMI Form" : "Create 0% EMI Plan"}
@@ -911,8 +910,13 @@ function openEmiFormForBooking(booking) {
             </div>
 
             {showEmiForm && (
-              <form ref={emiFormRef} className="ad-subform-card" onSubmit={handleCreateEmiPlan}>
+              <form
+                ref={emiFormRef}
+                className="ad-subform-card"
+                onSubmit={handleCreateEmiPlan}
+              >
                 <h3>Setup 0% Interest Monthly EMI Plan</h3>
+
                 {linkedBookingMeta && (
                   <div className="ad-info-strip">
                     <span>
@@ -932,6 +936,7 @@ function openEmiFormForBooking(booking) {
                     </button>
                   </div>
                 )}
+
                 <div className="ad-controls-grid">
                   <div className="ad-field">
                     <label>
@@ -939,16 +944,6 @@ function openEmiFormForBooking(booking) {
                         ? "Customer (Auto-linked from booking)"
                         : "Customer *"}
                     </label>
-                    <button
-                        type="submit"
-                        className="ad-save-btn"
-                        disabled={creatingEmi}
-                    >
-                        <CreditCard size={14} aria-hidden="true" />
-                        {creatingEmi
-                            ? "Generating EMI Plan..."
-                            : "Generate 0% EMI Schedule"}
-                    </button>
                     <select
                       required={!emiForm.booking_id}
                       value={emiForm.customer_id}
@@ -1097,9 +1092,15 @@ function openEmiFormForBooking(booking) {
                     <option value="bank_transfer">Bank Transfer</option>
                   </select>
 
-                  <button type="submit" className="ad-save-btn">
+                  <button
+                    type="submit"
+                    className="ad-save-btn"
+                    disabled={creatingEmi}
+                  >
                     <CreditCard size={14} aria-hidden="true" />
-                    Generate 0% EMI Schedule
+                    {creatingEmi
+                      ? "Generating EMI Plan..."
+                      : "Generate 0% EMI Schedule"}
                   </button>
                 </div>
               </form>
@@ -1123,7 +1124,6 @@ function openEmiFormForBooking(booking) {
             )}
           </section>
 
-          {/* Direct Booking & New Unit Payments */}
           <section className="ad-panel">
             <div className="ad-panel-head">
               <h2>New Unit &amp; Booking Payments</h2>
@@ -1165,7 +1165,6 @@ function openEmiFormForBooking(booking) {
             )}
           </section>
 
-          {/* Seasonal Per-Product 0% EMI Controls */}
           <section className="ad-panel">
             <div className="ad-panel-head">
               <div>

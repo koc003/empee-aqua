@@ -8,7 +8,7 @@ from flask import Blueprint, current_app, jsonify, request, send_from_directory
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
-from ..models import Customer, CustomerUnit, Quotation, QuoteRequest
+from ..models import Customer, CustomerUnit, Quotation, QuoteRequest, SiteSetting
 from ..utils.auth_decorators import role_required
 from ..utils.ro_defaults import add_months
 from .public import clean_str, generate_unique_ref, parse_iso_date
@@ -35,9 +35,17 @@ def get_po_upload_dir() -> str:
     return upload_dir
 
 
-def parse_line_items(raw_items) -> tuple[list[dict] | None, Decimal, Decimal, Decimal, str | None]:
+def parse_line_items(
+    raw_items,
+) -> tuple[list[dict] | None, Decimal, Decimal, Decimal, str | None]:
     if not isinstance(raw_items, list) or len(raw_items) == 0:
-        return None, Decimal("0"), Decimal("0"), Decimal("0"), "Add at least one quotation line item."
+        return (
+            None,
+            Decimal("0"),
+            Decimal("0"),
+            Decimal("0"),
+            "Add at least one quotation line item.",
+        )
 
     cleaned_items = []
     subtotal = Decimal("0.00")
@@ -45,7 +53,13 @@ def parse_line_items(raw_items) -> tuple[list[dict] | None, Decimal, Decimal, De
 
     for idx, row in enumerate(raw_items, start=1):
         if not isinstance(row, dict):
-            return None, Decimal("0"), Decimal("0"), Decimal("0"), f"Invalid item at row {idx}."
+            return (
+                None,
+                Decimal("0"),
+                Decimal("0"),
+                Decimal("0"),
+                f"Invalid item at row {idx}.",
+            )
 
         description = clean_str(row.get("description"))
         if not description:
@@ -260,6 +274,30 @@ def get_quotation_by_token(token: str):
         return jsonify({"error": "Quotation link is invalid or not found."}), 404
 
     quote_req = quotation.quote_request
+    settings = SiteSetting.query.order_by(SiteSetting.id.asc()).first()
+
+    if settings:
+        location_parts = [p for p in [settings.address, settings.city, settings.state, settings.pincode] if p]
+        company_info = {
+            "name": settings.business_name,
+            "location": ", ".join(location_parts) or "Hosur, Tamil Nadu, India",
+            "tagline": settings.tagline,
+            "phone": settings.phone,
+            "email": settings.email,
+            "gstin": settings.gstin,
+            "policy_note": "Commercial plants carry direct manufacturer warranty per individual spare/component (no AMC).",
+        }
+    else:
+        company_info = {
+            "name": "Empee Aqua Water Treatment",
+            "location": "Hosur, Tamil Nadu, India",
+            "tagline": "Domestic & Commercial RO Systems • Sales, Installation & Service",
+            "phone": None,
+            "email": None,
+            "gstin": None,
+            "policy_note": "Commercial plants carry direct manufacturer warranty per individual spare/component (no AMC).",
+        }
+
     return (
         jsonify(
             {
@@ -267,12 +305,7 @@ def get_quotation_by_token(token: str):
                 "quote_request": (
                     quote_req.to_dict(include_quotations=False) if quote_req else None
                 ),
-                "company": {
-                    "name": "Empee Aqua Water Treatment",
-                    "location": "Hosur, Tamil Nadu, India",
-                    "tagline": "Domestic & Commercial RO Systems • Sales, Installation & Service",
-                    "policy_note": "Commercial plants carry direct manufacturer warranty per individual spare/component (no AMC).",
-                },
+                "company": company_info,
             }
         ),
         200,
@@ -288,12 +321,13 @@ def submit_purchase_order(token: str):
     if quotation.status in ("completed", "rejected"):
         return (
             jsonify(
-                {"error": f"This quotation is already {quotation.status} and cannot accept a new PO."}
+                {
+                    "error": f"This quotation is already {quotation.status} and cannot accept a new PO."
+                }
             ),
             400,
         )
 
-    # Support multipart/form-data (file upload) and JSON fallback
     if request.content_type and "multipart/form-data" in request.content_type:
         po_number = clean_str(request.form.get("po_number"))
         po_date_raw = request.form.get("po_date")

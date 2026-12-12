@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Factory,
   FileText,
+  Globe,
   IndianRupee,
   Mail,
   MapPin,
@@ -35,6 +36,7 @@ import PortalNavbar from "../components/PortalNavbar";
 import SparesMultiSelect from "../components/SparesMultiSelect";
 import AdminPaymentsHub from "../components/admin/AdminPaymentsHub";
 import AdminQuotationBuilder from "../components/admin/AdminQuotationBuilder";
+import AdminWebsiteEditor from "../components/admin/AdminWebsiteEditor";
 import SparesCatalogManager from "../components/admin/SparesCatalogManager";
 import Footer from "../components/Footer";
 import "./AdminDashboard.css";
@@ -49,6 +51,7 @@ const ADMIN_SECTIONS = {
   enquiries: "/admin/enquiries",
   customers: "/admin/customers",
   payments: "/admin/payments",
+  website: "/admin/website",
 };
 
 const TICKET_STATUSES = [
@@ -724,7 +727,6 @@ function AdminQuoteCard({
             )}
           </dl>
 
-          {/* Create Official GST Quotation Action / Builder */}
           {!showBuilder ? (
             <div className="ad-controls-bottom">
               <button
@@ -748,7 +750,6 @@ function AdminQuoteCard({
             />
           )}
 
-          {/* Issued Official Quotations & Uploaded Client POs */}
           {quote.quotations?.length > 0 && (
             <div className="ad-linked-quotes">
               <strong>Official Quotations &amp; Uploaded POs:</strong>
@@ -847,6 +848,8 @@ function AdminDashboard() {
   const isInvalidSection = Boolean(section && !ADMIN_SECTIONS[section]);
   const activeTab = section && ADMIN_SECTIONS[section] ? section : "tickets";
   const isPaymentsWorkspace = activeTab === "payments";
+  const isWebsiteWorkspace = activeTab === "website";
+  const isWorkDesk = !isPaymentsWorkspace && !isWebsiteWorkspace;
 
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -1081,6 +1084,11 @@ function AdminDashboard() {
       label: "Payments & 0% EMIs",
       icon: CreditCard,
     },
+    {
+      id: "website",
+      label: "Website Editor (Live CMS)",
+      icon: Globe,
+    },
   ];
 
   return (
@@ -1102,8 +1110,9 @@ function AdminDashboard() {
               </div>
               <h1>Admin Control Center</h1>
               <p>
-                Switch between daily operations under Work Desk and pending
-                collections, 0% EMIs &amp; seasonal offers under Payments.
+                Manage daily operations under Work Desk, collections &amp; 0%
+                EMIs under Payments, and live public storefront content under
+                Website Editor.
               </p>
             </div>
 
@@ -1111,8 +1120,8 @@ function AdminDashboard() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={!isPaymentsWorkspace}
-                className={`ad-ws-btn ${!isPaymentsWorkspace ? "active" : ""}`}
+                aria-selected={isWorkDesk}
+                className={`ad-ws-btn ${isWorkDesk ? "active" : ""}`}
                 onClick={() => goToTab("tickets")}
               >
                 <Briefcase size={15} aria-hidden="true" />
@@ -1128,6 +1137,17 @@ function AdminDashboard() {
               >
                 <CreditCard size={15} aria-hidden="true" />
                 Payments &amp; EMIs
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isWebsiteWorkspace}
+                className={`ad-ws-btn ${isWebsiteWorkspace ? "active" : ""}`}
+                onClick={() => goToTab("website")}
+              >
+                <Globe size={15} aria-hidden="true" />
+                Website Editor
               </button>
             </div>
           </section>
@@ -1152,6 +1172,11 @@ function AdminDashboard() {
               onNotify={flashSuccess}
               onError={setErrorMessage}
               onParentRefresh={refreshOverview}
+            />
+          ) : isWebsiteWorkspace ? (
+            <AdminWebsiteEditor
+              onNotify={flashSuccess}
+              onError={setErrorMessage}
             />
           ) : (
             <>

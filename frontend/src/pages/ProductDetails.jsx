@@ -1,4 +1,3 @@
-
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -18,25 +17,43 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { domesticProducts } from "../data/domesticProducts";
-import { commercialProducts } from "../data/commercialProducts";
-import { businessInfo } from "../data/businessInfo";
+import { useSiteData } from "../context/useSiteData";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import "./ProductDetails.css";
 
-const ALL_PRODUCTS = [...domesticProducts, ...commercialProducts];
-
 function ProductDetails() {
+  const { allProducts, businessInfo, loading } = useSiteData();
   const { slug } = useParams();
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [slug]);
 
-  const product = ALL_PRODUCTS.find(
-    (item) => item.slug === slug || String(item.id) === slug
+  const product = allProducts.find(
+    (item) =>
+      item.slug === slug ||
+      String(item.id) === slug ||
+      (item.cmsId && String(item.cmsId) === slug)
   );
+
+  // Loading state for newly added CMS products
+  if (!product && loading) {
+    return (
+      <>
+        <Navbar />
+        <main className="product-details-page">
+          <div className="product-details-container">
+            <div className="details-not-found">
+              <Droplets size={40} aria-hidden="true" />
+              <h1>Loading Product Details...</h1>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   // Product not found
   if (!product) {
@@ -95,15 +112,33 @@ function ProductDetails() {
       )}`
     : null;
 
-  const hasWaterEligibility = Boolean(
+  const isWaterEligibilityString =
+    typeof product.waterEligibility === "string" &&
+    product.waterEligibility.trim().length > 0;
+
+  const hasWaterEligibilityObject = Boolean(
     product.waterEligibility &&
+      typeof product.waterEligibility === "object" &&
       (product.waterEligibility.inputTdsRange ||
         product.waterEligibility.suitableWaterSources?.length > 0 ||
         product.waterEligibility.idealFor)
   );
 
+  const hasWaterEligibility =
+    isWaterEligibilityString || hasWaterEligibilityObject;
+
+  const displaySpecs = [
+    ...(product.capacityLph
+      ? [{ label: "Capacity", value: product.capacityLph }]
+      : []),
+    ...(product.storageCapacity
+      ? [{ label: "Storage Capacity", value: product.storageCapacity }]
+      : []),
+    ...(product.specifications || []),
+  ];
+
   const hasFiltrationStages = product.filtrationStages?.length > 0;
-  const hasSpecifications = product.specifications?.length > 0;
+  const hasSpecifications = displaySpecs.length > 0;
   const hasWarranty = Boolean(product.warranty);
   const hasInstallationImages = product.installationImages?.length > 0;
 
@@ -195,6 +230,20 @@ function ProductDetails() {
                     <span>Starting from</span>
                     <strong>
                       ₹{product.price.toLocaleString("en-IN")}
+                      {typeof product.mrp === "number" &&
+                        product.mrp > product.price && (
+                          <small
+                            style={{
+                              marginLeft: 10,
+                              fontSize: "0.65em",
+                              color: "#829ab1",
+                              textDecoration: "line-through",
+                              fontWeight: 500,
+                            }}
+                          >
+                            ₹{product.mrp.toLocaleString("en-IN")}
+                          </small>
+                        )}
                     </strong>
                   </>
                 ) : (
@@ -314,35 +363,44 @@ function ProductDetails() {
                     <h2>Water Eligibility &amp; Input TDS</h2>
                   </div>
 
-                  <div className="eligibility-grid">
-                    {product.waterEligibility.inputTdsRange && (
+                  {isWaterEligibilityString ? (
+                    <div className="eligibility-grid">
                       <div className="eligibility-item">
-                        <span>Supported Input TDS</span>
-                        <strong>
-                          {product.waterEligibility.inputTdsRange}
-                        </strong>
+                        <span>Recommended Water Sources &amp; TDS</span>
+                        <strong>{product.waterEligibility}</strong>
                       </div>
-                    )}
+                    </div>
+                  ) : (
+                    <div className="eligibility-grid">
+                      {product.waterEligibility.inputTdsRange && (
+                        <div className="eligibility-item">
+                          <span>Supported Input TDS</span>
+                          <strong>
+                            {product.waterEligibility.inputTdsRange}
+                          </strong>
+                        </div>
+                      )}
 
-                    {product.waterEligibility.suitableWaterSources?.length >
-                      0 && (
-                      <div className="eligibility-item">
-                        <span>Suitable Water Sources</span>
-                        <strong>
-                          {product.waterEligibility.suitableWaterSources.join(
-                            ", "
-                          )}
-                        </strong>
-                      </div>
-                    )}
+                      {product.waterEligibility.suitableWaterSources?.length >
+                        0 && (
+                        <div className="eligibility-item">
+                          <span>Suitable Water Sources</span>
+                          <strong>
+                            {product.waterEligibility.suitableWaterSources.join(
+                              ", "
+                            )}
+                          </strong>
+                        </div>
+                      )}
 
-                    {product.waterEligibility.idealFor && (
-                      <div className="eligibility-item">
-                        <span>Recommended For</span>
-                        <strong>{product.waterEligibility.idealFor}</strong>
-                      </div>
-                    )}
-                  </div>
+                      {product.waterEligibility.idealFor && (
+                        <div className="eligibility-item">
+                          <span>Recommended For</span>
+                          <strong>{product.waterEligibility.idealFor}</strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </section>
               )}
 
@@ -354,20 +412,29 @@ function ProductDetails() {
                   </div>
 
                   <ol className="stages-list">
-                    {product.filtrationStages.map((item, index) => (
-                      <li
-                        key={`${item.name}-${index}`}
-                        className="stage-item"
-                      >
-                        <span className="stage-number">
-                          {item.stage || index + 1}
-                        </span>
-                        <div>
-                          <h3>{item.name}</h3>
-                          {item.role && <p>{item.role}</p>}
-                        </div>
-                      </li>
-                    ))}
+                    {product.filtrationStages.map((item, index) => {
+                      const stageNumber =
+                        typeof item === "object" && item?.stage
+                          ? item.stage
+                          : index + 1;
+                      const stageName =
+                        typeof item === "string" ? item : item?.name || "";
+                      const stageRole =
+                        typeof item === "object" ? item?.role : null;
+
+                      return (
+                        <li
+                          key={`${stageName}-${index}`}
+                          className="stage-item"
+                        >
+                          <span className="stage-number">{stageNumber}</span>
+                          <div>
+                            <h3>{stageName}</h3>
+                            {stageRole && <p>{stageRole}</p>}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ol>
                 </section>
               )}
@@ -381,7 +448,7 @@ function ProductDetails() {
 
                   {hasSpecifications && (
                     <dl className="specs-grid">
-                      {product.specifications.map((spec, index) => (
+                      {displaySpecs.map((spec, index) => (
                         <div
                           key={`${spec.label}-${index}`}
                           className="spec-row"
@@ -410,23 +477,29 @@ function ProductDetails() {
                   </div>
 
                   <div className="installation-gallery">
-                    {product.installationImages.map((photo, index) => (
-                      <figure
-                        key={`${photo.src}-${index}`}
-                        className="installation-figure"
-                      >
-                        <img
-                          src={photo.src}
-                          alt={
-                            photo.caption ||
-                            `${product.name} installation ${index + 1}`
-                          }
-                        />
-                        {photo.caption && (
-                          <figcaption>{photo.caption}</figcaption>
-                        )}
-                      </figure>
-                    ))}
+                    {product.installationImages.map((photo, index) => {
+                      const src =
+                        typeof photo === "string" ? photo : photo?.src;
+                      const caption =
+                        typeof photo === "object" ? photo?.caption : null;
+                      if (!src) return null;
+
+                      return (
+                        <figure
+                          key={`${src}-${index}`}
+                          className="installation-figure"
+                        >
+                          <img
+                            src={src}
+                            alt={
+                              caption ||
+                              `${product.name} installation ${index + 1}`
+                            }
+                          />
+                          {caption && <figcaption>{caption}</figcaption>}
+                        </figure>
+                      );
+                    })}
                   </div>
                 </section>
               )}

@@ -2,18 +2,21 @@ import { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { ArrowLeft, Droplets, CheckCircle } from "lucide-react";
 
-import { domesticProducts } from "../data/domesticProducts";
 import { apiPost } from "../api/client";
+import { useSiteData } from "../context/useSiteData";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import "./BookDemo.css";
 
 function BookDemo() {
+  const { domesticProducts, businessInfo } = useSiteData();
   const [searchParams] = useSearchParams();
-  const productId = searchParams.get("productId");
+  const productIdParam = searchParams.get("productId");
 
-  const selectedProduct = domesticProducts.find(
-    (product) => String(product.id) === productId
+  const initialProduct = domesticProducts.find(
+    (product) =>
+      String(product.id) === productIdParam ||
+      (product.cmsId && String(product.cmsId) === productIdParam)
   );
 
   useEffect(() => {
@@ -25,7 +28,9 @@ function BookDemo() {
     phone: "",
     city: "",
     address: "",
-    productId: selectedProduct ? String(selectedProduct.id) : "",
+    productId: initialProduct
+      ? String(initialProduct.id)
+      : productIdParam || "",
     preferredDate: "",
     preferredTime: "",
     message: "",
@@ -34,6 +39,12 @@ function BookDemo() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [demoRef, setDemoRef] = useState(null);
+
+  const selectedProduct = domesticProducts.find(
+    (product) =>
+      String(product.id) === formData.productId ||
+      (product.cmsId && String(product.cmsId) === formData.productId)
+  );
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -50,16 +61,14 @@ function BookDemo() {
     setSubmitError("");
     setSubmitting(true);
 
-    const chosenProduct = domesticProducts.find(
-      (product) => String(product.id) === formData.productId
-    );
-
     try {
       const response = await apiPost("/api/quotes", {
         request_kind: "demo",
         customer_type: "domestic",
-        product_id: formData.productId || null,
-        product_name: chosenProduct ? chosenProduct.name : null,
+        product_id: selectedProduct
+          ? String(selectedProduct.id)
+          : formData.productId || null,
+        product_name: selectedProduct ? selectedProduct.name : null,
         full_name: formData.name,
         phone: formData.phone,
         city: formData.city,
@@ -79,6 +88,8 @@ function BookDemo() {
   }
 
   const today = new Date().toLocaleDateString("en-CA");
+  const minVisitCharge = businessInfo?.minVisitCharge ?? 300;
+  const localCity = businessInfo?.city || "Hosur";
 
   return (
     <>
@@ -112,7 +123,7 @@ function BookDemo() {
               <div className="booking-heading">
                 <div className="booking-tag">
                   <Droplets size={15} />
-                  EMPEE AQUA
+                  {(businessInfo?.shortName || "EMPEE AQUA").toUpperCase()}
                 </div>
 
                 <h1>Book Your RO Demo</h1>
@@ -197,14 +208,21 @@ function BookDemo() {
                   <select
                     id="productId"
                     name="productId"
-                    value={formData.productId}
+                    value={
+                      selectedProduct
+                        ? String(selectedProduct.id)
+                        : formData.productId
+                    }
                     onChange={handleChange}
                     required
                   >
                     <option value="">Select a product</option>
 
                     {domesticProducts.map((product) => (
-                      <option key={product.id} value={String(product.id)}>
+                      <option
+                        key={product.slug || product.id}
+                        value={String(product.id)}
+                      >
                         {product.name}
                       </option>
                     ))}
@@ -259,10 +277,10 @@ function BookDemo() {
 
                 <p className="booking-notice">
                   <strong>Visit &amp; Demo Charge Notice:</strong> A minimum
-                  service/visit charge of <strong>₹300</strong> applies for
-                  local Hosur visits (charges vary for outstation locations).
-                  Preferred dates and times are requests — our team will call to
-                  confirm your slot.
+                  service/visit charge of <strong>₹{minVisitCharge}</strong>{" "}
+                  applies for local {localCity} visits (charges vary for
+                  outstation locations). Preferred dates and times are requests
+                  — our team will call to confirm your slot.
                 </p>
 
                 <button

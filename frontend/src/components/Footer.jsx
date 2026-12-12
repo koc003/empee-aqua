@@ -9,10 +9,11 @@ import {
   Phone,
 } from "lucide-react";
 
-import { businessInfo } from "../data/businessInfo";
+import { useSiteData } from "../context/useSiteData";
 import "./Footer.css";
 
 function Footer() {
+  const { businessInfo } = useSiteData();
   const currentYear = new Date().getFullYear();
 
   function handleHomeClick() {
@@ -37,7 +38,7 @@ function Footer() {
                 <Droplets size={23} aria-hidden="true" />
               </div>
               <div className="footer-brand-text">
-                <span>EMPEE AQUA</span>
+                <span>{(businessInfo.shortName || "EMPEE AQUA").toUpperCase()}</span>
                 <small>WATER TREATMENT</small>
               </div>
             </Link>

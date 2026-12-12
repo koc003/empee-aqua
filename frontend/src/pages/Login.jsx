@@ -14,7 +14,7 @@ import {
   UserPlus,
 } from "lucide-react";
 
-import { businessInfo } from "../data/businessInfo";
+import { useSiteData } from "../context/useSiteData";
 import { apiPost } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import Navbar from "../components/Navbar";
@@ -31,6 +31,7 @@ function getDestinationForRole(role, redirectParam) {
 }
 
 function Login() {
+  const { businessInfo } = useSiteData();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const modeParam = searchParams.get("mode");

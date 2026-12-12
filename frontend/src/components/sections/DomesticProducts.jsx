@@ -5,11 +5,13 @@ import {
   MessageCircle,
 } from "lucide-react";
 
-import { domesticProducts } from "../../data/domesticProducts";
+import { useSiteData } from "../../context/useSiteData";
 import ProductCard from "../products/ProductCard";
 import "./DomesticProducts.css";
 
 function DomesticProducts() {
+  const { domesticProducts } = useSiteData();
+
   return (
     <section className="domestic-section" id="domestic">
       <div className="section-heading">
@@ -33,7 +35,7 @@ function DomesticProducts() {
       <div className="product-grid">
         {domesticProducts.map((product) => (
           <ProductCard
-            key={product.id}
+            key={product.slug || product.id}
             product={product}
           />
         ))}

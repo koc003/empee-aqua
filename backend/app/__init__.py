@@ -4,6 +4,7 @@ from .extensions import cors, db, jwt, migrate
 from .routes.admin import admin_bp
 from .routes.auth import auth_bp
 from .routes.billing import billing_bp
+from .routes.cms import cms_bp
 from .routes.customer import customer_bp
 from .routes.health import health_bp
 from .routes.public import public_bp
@@ -39,5 +40,6 @@ def create_app(config_class=Config):
     app.register_blueprint(billing_bp)
     app.register_blueprint(spares_bp)
     app.register_blueprint(quotations_bp)
+    app.register_blueprint(cms_bp)
 
     return app

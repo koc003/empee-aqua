@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 
 import { apiGet, apiPatch, apiPost } from "../api/client";
-import { domesticProducts } from "../data/domesticProducts";
+import { useSiteData } from "../context/useSiteData";
 import { servicesList } from "../data/servicesData";
 import PortalNavbar from "../components/PortalNavbar";
 import SparesMultiSelect from "../components/SparesMultiSelect";
@@ -548,6 +548,7 @@ function CustomerBookingCard({ booking, sparesCatalog, onSaveCustomSpares }) {
 }
 
 function CustomerDashboard() {
+  const { domesticProducts, businessInfo } = useSiteData();
   const { section, subaction } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -572,7 +573,7 @@ function CustomerDashboard() {
 
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [customBookingForm, setCustomBookingForm] = useState({
-    productId: domesticProducts[0] ? String(domesticProducts[0].id) : "",
+    productId: "",
     customCabinetName: "",
     customSpareIds: [],
     preferredDate: "",
@@ -657,6 +658,10 @@ function CustomerDashboard() {
   }
 
   const today = new Date().toLocaleDateString("en-CA");
+  const minVisitCharge = businessInfo?.minVisitCharge ?? 300;
+  const activeCustomProductId =
+    customBookingForm.productId ||
+    (domesticProducts[0] ? String(domesticProducts[0].id) : "custom_cabinet");
 
   function goToSection(sectionId) {
     const targetPath = SECTION_ROUTES[sectionId] || "/dashboard";
@@ -758,10 +763,10 @@ function CustomerDashboard() {
 
     try {
       const selectedModel = domesticProducts.find(
-        (p) => String(p.id) === customBookingForm.productId
+        (p) => String(p.id) === activeCustomProductId
       );
       const modelLabel =
-        customBookingForm.productId === "custom_cabinet"
+        activeCustomProductId === "custom_cabinet"
           ? customBookingForm.customCabinetName.trim()
           : selectedModel
             ? selectedModel.name
@@ -769,9 +774,9 @@ function CustomerDashboard() {
 
       const response = await apiPost("/api/customer/bookings", {
         product_id:
-          customBookingForm.productId === "custom_cabinet"
+          activeCustomProductId === "custom_cabinet"
             ? null
-            : customBookingForm.productId,
+            : activeCustomProductId,
         product_name: modelLabel,
         custom_spare_ids: customBookingForm.customSpareIds,
         preferred_date: customBookingForm.preferredDate,
@@ -792,7 +797,7 @@ function CustomerDashboard() {
       );
 
       setCustomBookingForm({
-        productId: domesticProducts[0] ? String(domesticProducts[0].id) : "",
+        productId: "",
         customCabinetName: "",
         customSpareIds: [],
         preferredDate: "",
@@ -986,8 +991,9 @@ function CustomerDashboard() {
           <div>
             <h2>Raise a Service Request</h2>
             <p>
-              Minimum visit charge is ₹300 for local Hosur (varies by location),
-              excluding replaced spares or filters.
+              Minimum visit charge is ₹{minVisitCharge} for local{" "}
+              {businessInfo?.city || "Hosur"} (varies by location), excluding
+              replaced spares or filters.
             </p>
           </div>
           <button
@@ -1283,7 +1289,8 @@ function CustomerDashboard() {
 
                               <div className="cd-reminder-bottom">
                                 <span className="cd-visit-note">
-                                  Min. visit charge ₹300 (Hosur)
+                                  Min. visit charge ₹{minVisitCharge} (
+                                  {businessInfo?.city || "Hosur"})
                                 </span>
                                 <button
                                   type="button"
@@ -1722,7 +1729,7 @@ function CustomerDashboard() {
                             </label>
                             <select
                               id="cb-product"
-                              value={customBookingForm.productId}
+                              value={activeCustomProductId}
                               onChange={(e) =>
                                 setCustomBookingForm((p) => ({
                                   ...p,
@@ -1745,7 +1752,7 @@ function CustomerDashboard() {
                             </select>
                           </div>
 
-                          {customBookingForm.productId === "custom_cabinet" && (
+                          {activeCustomProductId === "custom_cabinet" && (
                             <div className="cd-form-group">
                               <label htmlFor="cb-cabinet-name">
                                 Cabinet / Model Name *

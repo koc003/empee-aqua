@@ -12,24 +12,24 @@ import {
   Printer,
 } from "lucide-react";
 
-import { domesticProducts } from "../data/domesticProducts";
-import { commercialProducts } from "../data/commercialProducts";
-import { businessInfo } from "../data/businessInfo";
+import { useSiteData } from "../context/useSiteData";
 import { apiPost } from "../api/client";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import "./RequestQuote.css";
 
-const ALL_PRODUCTS = [...domesticProducts, ...commercialProducts];
-
 function RequestQuote() {
+  const { domesticProducts, commercialProducts, allProducts, businessInfo } =
+    useSiteData();
   const [searchParams] = useSearchParams();
 
   const productIdParam = searchParams.get("productId");
   const typeParam = searchParams.get("type");
 
-  const matchedProduct = ALL_PRODUCTS.find(
-    (product) => String(product.id) === productIdParam
+  const matchedProduct = allProducts.find(
+    (product) =>
+      String(product.id) === productIdParam ||
+      (product.cmsId && String(product.cmsId) === productIdParam)
   );
 
   const initialCategory =
@@ -43,7 +43,9 @@ function RequestQuote() {
 
   const [formData, setFormData] = useState({
     enquiryCategory: initialCategory,
-    productId: matchedProduct ? String(matchedProduct.id) : "",
+    productId: matchedProduct
+      ? String(matchedProduct.id)
+      : productIdParam || "",
     fullName: "",
     organizationName: "",
     gstin: "",
@@ -66,6 +68,14 @@ function RequestQuote() {
   const [copied, setCopied] = useState(false);
 
   const isCommercial = formData.enquiryCategory === "commercial";
+  const shortName = businessInfo?.shortName || "Empee Aqua";
+  const businessName = businessInfo?.name || "Empee Aqua Water Treatment";
+
+  const selectedProduct = allProducts.find(
+    (item) =>
+      String(item.id) === formData.productId ||
+      (item.cmsId && String(item.cmsId) === formData.productId)
+  );
 
   function handleCategoryChange(category) {
     setSubmitError("");
@@ -91,10 +101,6 @@ function RequestQuote() {
     setSubmitError("");
     setSubmitting(true);
 
-    const chosenProduct = ALL_PRODUCTS.find(
-      (item) => String(item.id) === formData.productId
-    );
-
     const extraDetails = [
       formData.applicationType
         ? `Application: ${formData.applicationType}`
@@ -112,9 +118,11 @@ function RequestQuote() {
       const response = await apiPost("/api/quotes", {
         request_kind: "quote",
         customer_type: formData.enquiryCategory,
-        product_id: formData.productId || null,
-        product_name: chosenProduct
-          ? chosenProduct.name
+        product_id: selectedProduct
+          ? String(selectedProduct.id)
+          : formData.productId || null,
+        product_name: selectedProduct
+          ? selectedProduct.name
           : formData.applicationType || null,
         full_name: formData.fullName,
         phone: formData.phone,
@@ -142,7 +150,7 @@ function RequestQuote() {
           }
         ),
         ...formData,
-        selectedProductName: chosenProduct ? chosenProduct.name : null,
+        selectedProductName: selectedProduct ? selectedProduct.name : null,
       };
 
       setSubmittedBrief(brief);
@@ -156,7 +164,7 @@ function RequestQuote() {
 
   function formatBriefAsText(brief) {
     const lines = [
-      `${businessInfo.name.toUpperCase()} — QUOTATION REQUEST BRIEF`,
+      `${businessName.toUpperCase()} — QUOTATION REQUEST BRIEF`,
       `Reference No: ${brief.referenceNo}`,
       `Date: ${brief.createdAt}`,
       `Category: ${
@@ -228,11 +236,10 @@ function RequestQuote() {
                 <div>
                   <h1>Quotation Request Submitted</h1>
                   <p>
-                    Your quotation brief has been logged with{" "}
-                    {businessInfo.shortName} under reference{" "}
-                    <strong>{submittedBrief.referenceNo}</strong>. Our team will
-                    review your water parameters and follow up with an official
-                    quote.
+                    Your quotation brief has been logged with {shortName} under
+                    reference <strong>{submittedBrief.referenceNo}</strong>. Our
+                    team will review your water parameters and follow up with an
+                    official quote.
                   </p>
                 </div>
               </div>
@@ -240,9 +247,7 @@ function RequestQuote() {
               <section className="quote-sheet">
                 <div className="quote-sheet-header">
                   <div>
-                    <span className="quote-sheet-brand">
-                      {businessInfo.name}
-                    </span>
+                    <span className="quote-sheet-brand">{businessName}</span>
                     <h2>Quotation Request Summary</h2>
                   </div>
 
@@ -379,9 +384,9 @@ function RequestQuote() {
                 </div>
 
                 <div className="quote-sheet-footer-note">
-                  <strong>Next Step:</strong> {businessInfo.shortName} will
-                  review these water parameters, conduct a site or TDS check if
-                  required, and issue a formal itemized quotation.
+                  <strong>Next Step:</strong> {shortName} will review these
+                  water parameters, conduct a site or TDS check if required, and
+                  issue a formal itemized quotation.
                 </div>
               </section>
 
@@ -423,7 +428,7 @@ function RequestQuote() {
               <div className="quote-heading">
                 <div className="quote-tag">
                   <Droplets size={15} aria-hidden="true" />
-                  EMPEE AQUA QUOTATION DESK
+                  {shortName.toUpperCase()} QUOTATION DESK
                 </div>
 
                 <h1>Request a Quotation</h1>
@@ -618,14 +623,21 @@ function RequestQuote() {
                     <select
                       id="productId"
                       name="productId"
-                      value={formData.productId}
+                      value={
+                        selectedProduct
+                          ? String(selectedProduct.id)
+                          : formData.productId
+                      }
                       onChange={handleChange}
                     >
                       <option value="">
                         Not sure — recommend based on my water source
                       </option>
                       {domesticProducts.map((product) => (
-                        <option key={product.id} value={String(product.id)}>
+                        <option
+                          key={product.slug || product.id}
+                          value={String(product.id)}
+                        >
                           {product.name} ({product.brand})
                         </option>
                       ))}
@@ -640,14 +652,21 @@ function RequestQuote() {
                       <select
                         id="productId"
                         name="productId"
-                        value={formData.productId}
+                        value={
+                          selectedProduct
+                            ? String(selectedProduct.id)
+                            : formData.productId
+                        }
                         onChange={handleChange}
                       >
                         <option value="">
                           Custom requirement — recommend based on site
                         </option>
                         {commercialProducts.map((product) => (
-                          <option key={product.id} value={String(product.id)}>
+                          <option
+                            key={product.slug || product.id}
+                            value={String(product.id)}
+                          >
                             {product.name}
                           </option>
                         ))}
@@ -828,8 +847,8 @@ function RequestQuote() {
                   <span>
                     Submitting saves your request and generates a structured
                     Quotation Request Brief. Final pricing is prepared by{" "}
-                    {businessInfo.shortName} after reviewing your raw water
-                    quality and site setup.
+                    {shortName} after reviewing your raw water quality and site
+                    setup.
                   </span>
                 </div>
 

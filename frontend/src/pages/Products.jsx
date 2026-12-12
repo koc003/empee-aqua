@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -13,8 +12,7 @@ import {
   X,
 } from "lucide-react";
 
-import { domesticProducts } from "../data/domesticProducts";
-import { commercialProducts } from "../data/commercialProducts";
+import { useSiteData } from "../context/useSiteData";
 import ProductCard from "../components/products/ProductCard";
 import Footer from "../components/Footer";
 import "./Products.css";
@@ -47,6 +45,7 @@ function isSameAsUpgradeModel(product, upgradeContext) {
 }
 
 function Products() {
+  const { domesticProducts, commercialProducts } = useSiteData();
   const [searchParams] = useSearchParams();
   const categoryParam = searchParams.get("category");
 
@@ -81,7 +80,7 @@ function Products() {
       domesticProducts.filter((product) =>
         matchesSearchQuery(product, normalizedQuery)
       ),
-    [normalizedQuery]
+    [domesticProducts, normalizedQuery]
   );
 
   const filteredCommercial = useMemo(
@@ -89,7 +88,7 @@ function Products() {
       commercialProducts.filter((product) =>
         matchesSearchQuery(product, normalizedQuery)
       ),
-    [normalizedQuery]
+    [commercialProducts, normalizedQuery]
   );
 
   const totalMatches = filteredDomestic.length + filteredCommercial.length;
@@ -299,7 +298,7 @@ function Products() {
       </header>
 
       <main className="cat-main">
-        {/* Live Search Status Banner */}
+        {/* Upgrade Context Banner */}
         {upgradeContext && (
           <div className="cat-upgrade-banner">
             <div className="cat-container cat-upgrade-banner-inner">
@@ -326,6 +325,7 @@ function Products() {
           </div>
         )}
 
+        {/* Live Search Status Banner */}
         {normalizedQuery && (
           <div className="cat-search-status">
             <div className="cat-container cat-search-status-inner">
@@ -439,7 +439,7 @@ function Products() {
                     aria-label="Domestic RO models carousel"
                   >
                     {filteredDomestic.map((product) => (
-                      <div key={product.id} className="cat-card-slide">
+                      <div key={product.slug || product.id} className="cat-card-slide">
                         <ProductCard
                           product={product}
                           isCurrentUpgradeModel={isSameAsUpgradeModel(
@@ -514,7 +514,7 @@ function Products() {
                     aria-label="Commercial RO plants carousel"
                   >
                     {filteredCommercial.map((product) => (
-                      <div key={product.id} className="cat-card-slide">
+                      <div key={product.slug || product.id} className="cat-card-slide">
                         <ProductCard
                           product={product}
                           isCurrentUpgradeModel={isSameAsUpgradeModel(

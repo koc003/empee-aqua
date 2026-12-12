@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -10,10 +9,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { domesticProducts } from "../data/domesticProducts";
-import { businessInfo } from "../data/businessInfo";
 import { apiGet, apiPost } from "../api/client";
 import { useAuth } from "../context/useAuth";
+import { useSiteData } from "../context/useSiteData";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import "./BookNow.css";
@@ -37,12 +35,15 @@ function cleanPlaceholder(value) {
 }
 
 function BookNow() {
+  const { domesticProducts, businessInfo } = useSiteData();
   const [searchParams] = useSearchParams();
   const productIdParam = searchParams.get("productId");
   const { customer, isAuthenticated } = useAuth();
 
   const initialProduct = domesticProducts.find(
-    (product) => String(product.id) === productIdParam
+    (product) =>
+      String(product.id) === productIdParam ||
+      (product.cmsId && String(product.cmsId) === productIdParam)
   );
 
   useEffect(() => {
@@ -76,7 +77,9 @@ function BookNow() {
       : "";
 
     return {
-      productId: initialProduct ? String(initialProduct.id) : "",
+      productId: initialProduct
+        ? String(initialProduct.id)
+        : productIdParam || "",
       fullName: customer?.full_name || "",
       phone: customer?.phone || "",
       city: cleanPlaceholder(customer?.city),
@@ -107,11 +110,16 @@ function BookNow() {
   const [bookingConfirmation, setBookingConfirmation] = useState(null);
 
   const selectedProduct = domesticProducts.find(
-    (product) => String(product.id) === formData.productId
+    (product) =>
+      String(product.id) === formData.productId ||
+      (product.cmsId && String(product.cmsId) === formData.productId)
   );
 
   const activeEmiForSelected = activeEmiOffers.find(
-    (offer) => String(offer.product_id) === String(formData.productId)
+    (offer) =>
+      String(offer.product_id) === String(formData.productId) ||
+      (selectedProduct &&
+        String(offer.product_id) === String(selectedProduct.id))
   );
 
   const hasSelectedPrice =
@@ -128,7 +136,10 @@ function BookNow() {
         ...previousData,
         [name]: type === "checkbox" ? checked : value,
       };
-      if (name === "productId" && previousData.paymentPreference === "seasonal_emi") {
+      if (
+        name === "productId" &&
+        previousData.paymentPreference === "seasonal_emi"
+      ) {
         const stillHasOffer = activeEmiOffers.some(
           (offer) => String(offer.product_id) === String(value)
         );
@@ -147,7 +158,9 @@ function BookNow() {
 
     try {
       const response = await apiPost("/api/bookings", {
-        product_id: formData.productId || null,
+        product_id: selectedProduct
+          ? String(selectedProduct.id)
+          : formData.productId || null,
         product_name: selectedProduct
           ? selectedProduct.name
           : "Domestic RO Unit",
@@ -251,7 +264,7 @@ function BookNow() {
 
               <div className="bn-success-actions">
                 {isAuthenticated && (
-                  <Link to="/dashboard" className="bn-primary-btn">
+                  <Link to="/dashboard/bookings" className="bn-primary-btn">
                     View Booking Status in Dashboard
                   </Link>
                 )}
@@ -297,9 +310,7 @@ function BookNow() {
                     </div>
                   )}
 
-                  <div className="bn-section-title">
-                    1. Selected RO Model
-                  </div>
+                  <div className="bn-section-title">1. Selected RO Model</div>
 
                   <div className="bn-group">
                     <label htmlFor="productId">Domestic RO Model *</label>
@@ -307,7 +318,11 @@ function BookNow() {
                     <select
                       id="productId"
                       name="productId"
-                      value={formData.productId}
+                      value={
+                        selectedProduct
+                          ? String(selectedProduct.id)
+                          : formData.productId
+                      }
                       onChange={handleChange}
                       required
                     >
@@ -322,7 +337,7 @@ function BookNow() {
 
                         return (
                           <option
-                            key={product.id}
+                            key={product.slug || product.id}
                             value={String(product.id)}
                             disabled={isSameUpgradeModel}
                           >
@@ -407,9 +422,7 @@ function BookNow() {
 
                   <div className="bn-row">
                     <div className="bn-group">
-                      <label htmlFor="preferredDate">
-                        Preferred Date *
-                      </label>
+                      <label htmlFor="preferredDate">Preferred Date *</label>
                       <input
                         id="preferredDate"
                         name="preferredDate"
@@ -422,9 +435,7 @@ function BookNow() {
                     </div>
 
                     <div className="bn-group">
-                      <label htmlFor="preferredTime">
-                        Preferred Time *
-                      </label>
+                      <label htmlFor="preferredTime">Preferred Time *</label>
                       <select
                         id="preferredTime"
                         name="preferredTime"
@@ -489,12 +500,6 @@ function BookNow() {
                       value={formData.paymentPreference}
                       onChange={handleChange}
                     >
-                      <option value="pay_on_installation">
-                        Pay on Installation (UPI / Cash)
-                      </option>
-                      <option value="online_after_confirmation">
-                        Online Payment after Order Confirmation
-                      </option>
                       <option value="pay_on_installation">
                         Pay on Installation (UPI / Cash)
                       </option>
